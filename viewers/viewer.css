@@ -1,0 +1,324 @@
+/* ==============================================================================
+   ESTILOS AISLADOS EXCLUSIVOS PARA EL VISOR 3D, BANDEJA LATERAL Y MODO CAMINAR (v2.8)
+   ============================================================================== */
+
+#viewerModal, #modalIfcContainer, #modalIfcContainer canvas {
+    overscroll-behavior: none !important;
+    overscroll-behavior-y: none !important;
+    touch-action: none !important;
+}
+
+#ifcMainToolbar, #ifcMainToolbar *, #ifcToolsDropdownMenu, #ifcToolsDropdownMenu *, #ifcSideTray, #ifcSideTray * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+}
+
+.btn-subtool {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 5px 2px;
+    font-size: 0.68rem;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.15s, border-color 0.15s;
+}
+.btn-subtool:hover {
+    background: #334155;
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+.menu-tool-row {
+    padding: 6px 14px;
+    font-size: 0.74rem;
+    color: #e2e8f0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s, color 0.15s;
+}
+.menu-tool-row:hover {
+    background: rgba(56, 189, 248, 0.12);
+    color: #38bdf8;
+}
+
+.ifc-side-tray {
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    bottom: 20px;
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    pointer-events: none;
+    padding-right: 2px;
+}
+
+.ifc-tray-card {
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    backdrop-filter: blur(8px);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    display: none;
+    pointer-events: auto;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+}
+.ifc-tray-card:hover {
+    border-color: #475569;
+}
+
+.tray-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: rgba(30, 41, 59, 0.7);
+    border-bottom: 1px solid #334155;
+    cursor: pointer;
+    user-select: none;
+}
+.tray-card-header:hover {
+    background: rgba(51, 65, 85, 0.8);
+}
+
+.tray-card-title {
+    font-size: 0.78rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tray-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-tray-toggle, .btn-tray-close {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color 0.15s;
+}
+.btn-tray-toggle:hover { color: #38bdf8; }
+.btn-tray-close:hover { color: #ef4444; }
+
+.tray-card-body {
+    padding: 10px 12px;
+    font-size: 0.74rem;
+    color: #cbd5e1;
+}
+
+.ifc-levels-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-top: 6px;
+}
+
+.ifc-level-item {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    padding: 5px 8px;
+    border-radius: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.73rem;
+}
+
+.btn-level-act {
+    border: none;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+#ifcContextMenu {
+    position: absolute;
+    z-index: 60;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid #38bdf8;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    display: none;
+    flex-direction: column;
+    min-width: 190px;
+    padding: 4px 0;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.ifc-context-item {
+    padding: 8px 14px;
+    font-size: 0.76rem;
+    color: #e2e8f0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.ifc-context-item:hover {
+    background: rgba(56, 189, 248, 0.15);
+    color: #38bdf8;
+}
+
+.ifc-context-separator {
+    height: 1px;
+    background: #334155;
+    margin: 3px 0;
+}
+
+#capturaConsolidadaModal {
+    z-index: 99999 !important;
+}
+
+.captura-thumb-item {
+    position: relative;
+    display: inline-block;
+    border: 2px solid #334155;
+    border-radius: 6px;
+    overflow: hidden;
+    width: 110px;
+    height: 80px;
+    background: #0f172a;
+    flex-shrink: 0;
+}
+.captura-thumb-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.btn-delete-thumb {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    background: rgba(239, 68, 68, 0.9);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.walk-touch-container {
+    position: absolute;
+    bottom: 25px;
+    left: 25px;
+    z-index: 99999 !important;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+    pointer-events: auto !important;
+}
+.walk-touch-row {
+    display: flex;
+    gap: 8px;
+}
+.walk-btn-dir {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid rgba(56, 189, 248, 0.8);
+    color: #38bdf8;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none !important;
+    cursor: pointer !important;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    pointer-events: auto !important;
+}
+.walk-btn-dir:active {
+    background: rgba(56, 189, 248, 0.6);
+    color: #fff;
+    transform: scale(0.92);
+}
+
+@media (max-width: 600px) {
+    #ifcMainToolbar {
+        top: 8px !important;
+        right: 8px !important;
+        gap: 4px !important;
+    }
+    #ifcMainToolbar .btn-toolbar-text {
+        display: none !important;
+    }
+    #btnToggleToolMenu,
+    #btnDispararCaptura,
+    #btnBandejaCapturas {
+        padding: 0 8px !important;
+        height: 34px !important;
+    }
+    #ifcToolsDropdownMenu {
+        top: 48px !important;
+        right: 8px !important;
+        width: calc(100vw - 20px) !important;
+        max-width: 250px !important;
+    }
+    .ifc-side-tray {
+        top: 50px !important;
+        right: 8px !important;
+        bottom: 80px !important;
+        width: calc(100vw - 16px) !important;
+    }
+    .walk-touch-container {
+        position: absolute !important;
+        bottom: 95px !important;
+        left: 16px !important;
+        z-index: 99999 !important;
+        pointer-events: auto !important;
+        transform: scale(0.85);
+        transform-origin: bottom left;
+    }
+    .walk-btn-dir {
+        width: 44px !important;
+        height: 44px !important;
+        font-size: 1.1rem !important;
+    }
+    #ifcContextGuideBar {
+        bottom: 6px !important;
+        padding: 4px 10px !important;
+        font-size: 0.68rem !important;
+        max-width: calc(100vw - 20px) !important;
+    }
+}
