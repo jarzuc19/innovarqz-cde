@@ -1,5 +1,5 @@
 // ==============================================================================
-// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 2.6)
+// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 2.8 MODULAR)
 // ==============================================================================
 const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
 const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
@@ -14,6 +14,7 @@ let activeProjectId = null;
 let activeProjectCode = null;
 let activeTab = "01_WIP";
 let activeSubfolder = "TODAS";
+let pendingOtpEmail = null;
 
 // MAPA DE SUBCARPETAS ISO 19650 POR ESTADO
 const SUBCARPETAS_MAP = {
@@ -42,152 +43,64 @@ const selectedFilesForBatch = new Map();
 // BANDEJA DE PRECARGA / COLA DE ENTREGA POR LOTE
 const stagedUploadList = [];
 
-// ==============================================================================
-// VARIABLES DEL MOTOR 3D IFC (THAT OPEN COMPANY WEB-IFC v0.0.78)
-// ==============================================================================
-let ifcScene = null;
-let ifcRenderer = null;
-let ifcCamera = null;
-let ifcControls = null;
-let ifcAnimationId = null;
-let ifcApiInstance = null;
-let ifcGridHelper = null;
-let ifcCurrentGroup = null;
-let ifcModelBounds = { center: new THREE.Vector3(), size: new THREE.Vector3(), maxDim: 30, minY: 0, maxY: 30 };
-let currentLoadedModelID = null;
-
-// ÁRBOL DE NIVELES BIM
-let ifcBuildingStoreys = [];
-
-// MAPA DINÁMICO UNIVERSAL DE CATEGORÍAS BIM (VERSIÓN 2.6)
-const ifcCategoriesMap = {};
-
-// DICCIONARIO BILINGÜE SEMÁNTICO (SIN PREFIJO 'IFC')
-const DICCIONARIO_BILINGUE_IFC = {
-    "WALL": { label: "Muro / Pared", en: "Wall", icon: "🧱" },
-    "WALLSTANDARDCASE": { label: "Muro Estándar", en: "Standard Wall", icon: "🧱" },
-    "SLAB": { label: "Piso / Losa", en: "Floor Slab", icon: "🔲" },
-    "ROOF": { label: "Techo / Cubierta", en: "Roof", icon: "🏠" },
-    "COVERING": { label: "Cielorraso / Acabado", en: "Ceiling / Covering", icon: "🌫️" },
-    "COLUMN": { label: "Columna / Pilar", en: "Column", icon: "🏛️" },
-    "BEAM": { label: "Viga", en: "Beam", icon: "🏗️" },
-    "MEMBER": { label: "Elemento Estructural", en: "Structural Member", icon: "🔩" },
-    "PLATE": { label: "Placa", en: "Plate", icon: "⬛" },
-    "DOOR": { label: "Puerta", en: "Door", icon: "🚪" },
-    "WINDOW": { label: "Ventana", en: "Window", icon: "🪟" },
-    "STAIR": { label: "Escalera", en: "Stair", icon: "🪜" },
-    "STAIRFLIGHT": { label: "Tramo de Escalera", en: "Stair Flight", icon: "🪜" },
-    "RAMP": { label: "Rampa", en: "Ramp", icon: "📐" },
-    "RAMPFLIGHT": { label: "Tramo de Rampa", en: "Ramp Flight", icon: "📐" },
-    "RAILING": { label: "Baranda / Barandilla", en: "Railing", icon: "🛡️" },
-    "CURTAINWALL": { label: "Muro Cortina", en: "Curtain Wall", icon: "🪟" },
-    "FOOTING": { label: "Zapata / Cimentación", en: "Footing", icon: "⚓" },
-    "PILE": { label: "Pilote", en: "Pile", icon: "📍" },
-    "FLOWTERMINAL": { label: "Terminal MEP", en: "Flow Terminal", icon: "🚰" },
-    "FLOWSEGMENT": { label: "Tramo Tubería / Ducto", en: "Flow Segment", icon: "🔧" },
-    "FLOWFITTING": { label: "Accesorio MEP", en: "Flow Fitting", icon: "🔩" },
-    "PIPESEGMENT": { label: "Tubería", en: "Pipe Segment", icon: "🚿" },
-    "DUCTSEGMENT": { label: "Ducto de Ventilación", en: "Duct Segment", icon: "💨" },
-    "SANITARYTERMINAL": { label: "Aparato Sanitario", en: "Sanitary Terminal", icon: "🚽" },
-    "LIGHTFIXTURE": { label: "Luminaria", en: "Light Fixture", icon: "💡" },
-    "ELECTRICALAPPLIANCE": { label: "Dispositivo Eléctrico", en: "Electrical Device", icon: "⚡" },
-    "DISTRIBUTIONELEMENT": { label: "Elemento Distribución", en: "Distribution Element", icon: "🎛️" },
-    "FURNISHINGELEMENT": { label: "Mobiliario", en: "Furnishing Element", icon: "🪑" },
-    "FURNITURE": { label: "Mueble", en: "Furniture", icon: "🛋️" },
-    "SPACE": { label: "Espacio / Habitación", en: "Space", icon: "📦" },
-    "OPENINGELEMENT": { label: "Hueco / Vano", en: "Opening", icon: "🕳️" },
-    "BUILDINGELEMENTPROXY": { label: "Elemento Genérico", en: "Generic Proxy", icon: "🧩" }
-};
-
-function resolverMetadataCategoriaBIM(rawName) {
-    let clean = String(rawName || "OTHER").trim().replace(/^IFC/i, "").toUpperCase();
-    if (DICCIONARIO_BILINGUE_IFC[clean]) {
-        const item = DICCIONARIO_BILINGUE_IFC[clean];
-        return {
-            key: clean,
-            label: `${item.icon} ${item.en} (${item.label})`,
-            icon: item.icon
-        };
-    }
-    const humanName = clean.charAt(0) + clean.slice(1).toLowerCase();
-    return {
-        key: clean,
-        label: `📦 ${clean} (${humanName})`,
-        icon: "📦"
-    };
-}
-
-// GESTIÓN DE PLANOS DE CORTE LIMPIOS (NATIVOS DE THREE.JS)
-let ifcClippingPlane = null;
-let ifcClipInverted = false;
-let ifcClipAxis = 'Y';
-let isSectionToolActive = false;
-
-// GESTIÓN Y ALTERNANCIA DE LÍNEAS DE ARISTA (EDGES)
-const ifcEdgesList = [];
-let ifcEdgesVisible = true;
-
-// HERRAMIENTA DE MEDICIÓN 3D PUNTO A PUNTO (UNIVERSAL V2.6)
-let isMeasureToolActive = false;
-let wasWalkingBeforeMeasure = false;
-let measurePoints = [];
-const measureVisualObjects = [];
-
-// HERRAMIENTA DE RECORRIDO EN PRIMERA PERSONA CON MEMORIA DE COORDENADAS
-let isWalkModeActive = false;
-let isPickSlabModeActive = false;
-const walkMovement = { forward: false, backward: false, left: false, right: false };
-const walkClock = new THREE.Clock();
-const walkSpeed = 3.8; // m/s
-let walkPitch = 0;
-let walkYaw = 0;
-let walkFixedY = 1.65;
-let walkLastKnownPosition = null;
-let walkIsDraggingLook = false;
-let walkLastMousePos = { x: 0, y: 0 };
-let walkListenersConfigured = false;
-const highlightedSlabs = [];
-
-// BANDEJA DE CAPTURAS 3D (CARRITO DE INSPECCIÓN)
-const capturasBandeja = [];
-
-// INTERACCIÓN Y SELECCIÓN DE PROPIEDADES BIM
-let raycaster = null;
-let mousePointer = null;
-let highlightedMesh = null;
-let originalMaterial = null;
-let lastClickedMesh = null;
-const ifcMeshesList = [];
-
-// GESTIÓN DE PUNTERO TÁCTIL Y RATÓN (COMPATIBILIDAD MÓVIL/TABLET/PC)
-let pointerDownPos = { x: 0, y: 0 };
-
-// ESTADO DE ZOOM Y PANEO UNIVERSAL (IMÁGENES Y PDF)
-let activeZoomScale = 1;
-let activePanX = 0;
-let activePanY = 0;
-let isPanningActive = false;
-let startPanX = 0;
-let startPanY = 0;
-let touchStartDist = 0;
-let activeZoomTarget = null;
-let currentExternalUrl = "";
-
 // CONTROL DE PILA DE HISTORIAL
 let modalActivoId = null;
 
-// GESTIÓN DE LIENZO DE FIRMA MANUSCRITA (V2.6)
+// GESTIÓN DE LIENZO DE FIRMA MANUSCRITA
 let signaturePadCanvas = null;
 let signaturePadCtx = null;
 let isDrawingSignature = false;
 let hasDrawnSignature = false;
 
 // ==============================================================================
+// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v2.8)
+// ==============================================================================
+function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
+    let overlay = document.getElementById("globalProgressOverlay");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "globalProgressOverlay";
+        overlay.style.cssText = "position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(4px); z-index:200000; display:flex; align-items:center; justify-content:center;";
+        document.body.appendChild(overlay);
+    }
+
+    const pct = Math.min(100, Math.max(0, Math.round(porcentaje)));
+    const r = 34;
+    const c = 2 * Math.PI * r;
+    const offset = c - (pct / 100) * c;
+
+    overlay.style.display = "flex";
+    overlay.innerHTML = `
+        <div style="background:#0f172a; border:1px solid #d97706; border-radius:12px; padding:22px 28px; text-align:center; box-shadow:0 12px 32px rgba(0,0,0,0.7); max-width:340px; width:90%;">
+            <div style="position:relative; width:84px; height:84px; margin:0 auto 12px auto; display:flex; align-items:center; justify-content:center;">
+                <svg width="84" height="84" style="transform: rotate(-90deg);">
+                    <circle cx="42" cy="42" r="${r}" stroke="#1e293b" stroke-width="6" fill="transparent" />
+                    <circle cx="42" cy="42" r="${r}" stroke="#d97706" stroke-width="6" fill="transparent"
+                        stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
+                        stroke-linecap="round" style="transition: stroke-dashoffset 0.2s ease;" />
+                </svg>
+                <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
+            </div>
+            <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650</small>
+        </div>
+    `;
+}
+
+function ocultarProgresoCircular() {
+    const overlay = document.getElementById("globalProgressOverlay");
+    if (overlay) overlay.style.display = "none";
+}
+
+// ==============================================================================
 // INICIALIZACIÓN Y NAVEGACIÓN
 // ==============================================================================
 document.addEventListener("DOMContentLoaded", () => {
-    const loginForm = document.getElementById("loginForm");
-    if (loginForm) loginForm.addEventListener("submit", handleLogin);
+    const requestOtpForm = document.getElementById("requestOtpForm");
+    if (requestOtpForm) requestOtpForm.addEventListener("submit", handleSolicitarTokenOTP);
+
+    const verifyOtpForm = document.getElementById("verifyOtpForm");
+    if (verifyOtpForm) verifyOtpForm.addEventListener("submit", handleValidarTokenOTP);
 
     const projectSelect = document.getElementById("projectSelect");
     if (projectSelect) projectSelect.addEventListener("change", handleProjectChange);
@@ -211,13 +124,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setupDropdownWithOther("ubicacionSelect", "ubicacionOtherInput");
     setupDropdownWithOther("tipoSelect", "tipoOtherInput");
-    setupUniversalZoomInteractions();
+    if (typeof setupUniversalZoomInteractions === "function") {
+        setupUniversalZoomInteractions();
+    }
 
     window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-            ocultarMenuHerramientasIFC();
-            ocultarMenuContextualIFC();
-            cancelarHerramientaActiva();
+            if (typeof ocultarMenuHerramientasIFC === "function") ocultarMenuHerramientasIFC();
+            if (typeof ocultarMenuContextualIFC === "function") ocultarMenuContextualIFC();
+            if (typeof cancelarHerramientaActiva === "function") cancelarHerramientaActiva();
             cerrarCualquierModalAbierto();
         }
     });
@@ -228,14 +143,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
-            const requestedTab = e.target.dataset.tab;
+            const btnTarget = e.currentTarget;
+            const requestedTab = btnTarget.dataset.tab;
             if (!validarAccesoPestana(requestedTab)) {
                 alert(`⛔ Acceso denegado: Su rol (${currentUser ? currentUser.cargo : 'Sin Rol'}) no tiene permisos para acceder a la carpeta ${requestedTab}.`);
                 return;
             }
 
             document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-            e.target.classList.add("active");
+            btnTarget.classList.add("active");
             activeTab = requestedTab;
             activeSubfolder = "TODAS";
             selectedFilesForBatch.clear();
@@ -251,10 +167,190 @@ document.addEventListener("DOMContentLoaded", () => {
             loadFiles();
         });
     });
+
+    // Restaurar sesión activa si existe en sessionStorage
+    const savedSession = sessionStorage.getItem("cde_innovarqz_user");
+    if (savedSession) {
+        try {
+            const parsedUser = JSON.parse(savedSession);
+            if (parsedUser && parsedUser.email) {
+                iniciarSesionEnInterfaz(parsedUser);
+            }
+        } catch (e) {
+            sessionStorage.removeItem("cde_innovarqz_user");
+        }
+    }
 });
 
 // ==============================================================================
-// CONTROLADOR DE RÚBRICA MANUSCRITA TÁCTIL / MOUSE (V2.6)
+// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v2.8)
+// ==============================================================================
+async function handleSolicitarTokenOTP(e) {
+    e.preventDefault();
+    const emailInput = document.getElementById("emailInput");
+    const btnSend = document.getElementById("btnRequestOtp");
+    if (!emailInput) return;
+
+    const email = emailInput.value.trim().toLowerCase();
+    if (!email) {
+        alert("Por favor ingrese su correo electrónico corporativo o registrado.");
+        return;
+    }
+
+    if (btnSend) {
+        btnSend.disabled = true;
+        btnSend.innerText = "Verificando usuario y enviando token...";
+    }
+
+    try {
+        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+                accion: "SOLICITAR_TOKEN_OTP",
+                email: email
+            })
+        });
+        const data = await res.json();
+
+        if (data.status === "success") {
+            pendingOtpEmail = email;
+            document.getElementById("requestOtpForm").style.display = "none";
+            document.getElementById("verifyOtpForm").style.display = "flex";
+            const otpLabel = document.getElementById("otpTargetEmailLabel");
+            if (otpLabel) otpLabel.innerText = email;
+            const otpInput = document.getElementById("otpCodeInput");
+            if (otpInput) {
+                otpInput.value = "";
+                otpInput.focus();
+            }
+        } else {
+            alert("⛔ " + (data.message || "Correo no autorizado en el CDE."));
+        }
+    } catch (err) {
+        alert("Error de conexión con el servidor de autenticación: " + err.message);
+    } finally {
+        if (btnSend) {
+            btnSend.disabled = false;
+            btnSend.innerText = "📩 Enviar Token de Acceso (6 dígitos)";
+        }
+    }
+}
+
+async function handleValidarTokenOTP(e) {
+    e.preventDefault();
+    const otpInput = document.getElementById("otpCodeInput");
+    const btnVerify = document.getElementById("btnVerifyOtp");
+    if (!otpInput || !pendingOtpEmail) return;
+
+    const token = otpInput.value.trim();
+    if (!/^\d{6}$/.test(token)) {
+        alert("⚠️ Por favor ingrese el código numérico de 6 dígitos enviado a su correo.");
+        otpInput.focus();
+        return;
+    }
+
+    if (btnVerify) {
+        btnVerify.disabled = true;
+        btnVerify.innerText = "Validando token...";
+    }
+
+    try {
+        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+                accion: "VALIDAR_TOKEN_OTP",
+                email: pendingOtpEmail,
+                token: token
+            })
+        });
+        const data = await res.json();
+
+        if (data.status === "success" && data.user) {
+            sessionStorage.setItem("cde_innovarqz_user", JSON.stringify(data.user));
+            iniciarSesionEnInterfaz(data.user);
+        } else {
+            alert("⛔ " + (data.message || "Token inválido o expirado."));
+            otpInput.value = "";
+            otpInput.focus();
+        }
+    } catch (err) {
+        alert("Error al verificar token: " + err.message);
+    } finally {
+        if (btnVerify) {
+            btnVerify.disabled = false;
+            btnVerify.innerText = "🔓 Verificar e Ingresar";
+        }
+    }
+}
+
+function volverASolicitarCorreo() {
+    pendingOtpEmail = null;
+    document.getElementById("verifyOtpForm").style.display = "none";
+    document.getElementById("requestOtpForm").style.display = "flex";
+    document.getElementById("emailInput")?.focus();
+}
+
+function iniciarSesionEnInterfaz(user) {
+    currentUser = user;
+
+    const userInfo = document.getElementById("userInfo");
+    if (userInfo) {
+        userInfo.innerHTML = `
+            <strong>${user.nombre_completo}</strong><br>
+            <small style="color: var(--accent-copper);">${user.cargo || 'Usuario CDE'}</small>
+        `;
+    }
+
+    const btnLogout = document.getElementById("btnLogoutSession");
+    if (btnLogout) btnLogout.style.display = "inline-flex";
+
+    document.getElementById("loginView").style.display = "none";
+    document.getElementById("dashboardView").style.display = "block";
+
+    const esAdmin = user.cargo && (
+        user.cargo.includes("BIM Manager") ||
+        user.cargo.includes("Director General") ||
+        user.cargo.includes("SUPER_ADMIN")
+    );
+
+    const btnNewProject = document.getElementById("btnNewProject");
+    if (btnNewProject) btnNewProject.style.display = esAdmin ? "block" : "none";
+
+    const btnUpload = document.getElementById("btnUploadFile");
+    if (btnUpload) btnUpload.style.display = (currentUser.cargo !== "CLIENTE") ? "block" : "none";
+
+    const btnExportBitacora = document.getElementById("btnExportBitacoraPdf");
+    if (btnExportBitacora) btnExportBitacora.style.display = esAdmin ? "inline-flex" : "none";
+
+    loadProjects();
+}
+
+function cerrarSesionCDE() {
+    if (!confirm("¿Confirma cerrar su sesión actual en el CDE?")) return;
+    sessionStorage.removeItem("cde_innovarqz_user");
+    currentUser = null;
+    userPermissions = null;
+    activeProjectId = null;
+    activeProjectCode = null;
+    pendingOtpEmail = null;
+    selectedFilesForBatch.clear();
+    stagedUploadList.length = 0;
+
+    const btnLogout = document.getElementById("btnLogoutSession");
+    if (btnLogout) btnLogout.style.display = "none";
+
+    const userInfo = document.getElementById("userInfo");
+    if (userInfo) userInfo.innerText = "Sesión cerrada";
+
+    document.getElementById("dashboardView").style.display = "none";
+    document.getElementById("loginView").style.display = "block";
+    volverASolicitarCorreo();
+}
+
+// ==============================================================================
+// CONTROLADOR DE RÚBRICA MANUSCRITA TÁCTIL / MOUSE
 // ==============================================================================
 function setupSignaturePad() {
     signaturePadCanvas = document.getElementById("clientSignatureCanvas");
@@ -374,6 +470,8 @@ async function procesarSolicitudAjustesCliente() {
 
     if (!confirm("¿Confirma enviar esta solicitud de ajustes técnicos al hilo de interacción del proyecto?")) return;
 
+    mostrarProgresoCircular(45, "Registrando solicitud de ajustes en bitácora...");
+
     const payloadRechazo = {
         accion: "APROBACION_CLIENTE",
         proyecto_id: activeProjectId,
@@ -392,6 +490,9 @@ async function procesarSolicitudAjustesCliente() {
             body: JSON.stringify(payloadRechazo)
         });
         const data = await res.json();
+        mostrarProgresoCircular(100, "Solicitud notificada");
+        setTimeout(ocultarProgresoCircular, 250);
+
         if (data.status === "success") {
             alert("🚨 Solicitud de ajustes notificada formalmente en la bitácora y en el hilo técnico.");
             document.getElementById("clientComments").value = "";
@@ -401,12 +502,16 @@ async function procesarSolicitudAjustesCliente() {
             alert("⚠️ " + data.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     }
 }
 
 async function ejecutarFirmaYAprobacionActa(e) {
     if (e) e.preventDefault();
+
+    const btnSubmit = document.getElementById("btnConfirmarFirmaActa");
+    if (btnSubmit && btnSubmit.disabled) return; // Bloqueo preventivo contra doble clic
 
     const asunto = document.getElementById("clientSubject")?.value.trim() || "";
     const observaciones = document.getElementById("clientComments")?.value.trim() || "";
@@ -436,13 +541,16 @@ async function ejecutarFirmaYAprobacionActa(e) {
     const confirmMsg = `¿Confirma formalizar el Acta de Recibo a Satisfacción con su firma digital?\n\nFirmante: ${signerName}\nDocumento: ${docType} ${docNumber}\nCalidad: ${signerRole}`;
     if (!confirm(confirmMsg)) return;
 
-    const btnSubmit = document.getElementById("btnConfirmarFirmaActa");
     if (btnSubmit) {
         btnSubmit.disabled = true;
-        btnSubmit.innerText = "Compilando Acta Oficial y Sello QR...";
+        btnSubmit.innerText = "1/2 Custodiando Bitácora en Drive...";
     }
 
     const signaturePngDataUrl = signaturePadCanvas.toDataURL("image/png");
+    const nombreActaISO = `${activeProjectCode || 'PRY'}_INNO_ZZ_ACT_CLI_A1.pdf`;
+    const nombreBitacoraISO = `${activeProjectCode || 'PRY'}_INNO_ZZ_INF_LOG_A1.pdf`;
+    const nombreCsvISO = `${activeProjectCode || 'PRY'}_INNO_ZZ_INF_LOG_A1.csv`;
+
     const datosClienteFirmante = {
         nombre: signerName,
         cargo: signerRole,
@@ -450,13 +558,50 @@ async function ejecutarFirmaYAprobacionActa(e) {
         numDoc: docNumber,
         asunto: asunto,
         observaciones: observaciones,
-        signaturePng: signaturePngDataUrl
+        signaturePng: signaturePngDataUrl,
+        nombreActaISO: nombreActaISO
     };
 
     try {
-        const nombreActaISO = `${activeProjectCode || 'PRY'}_INNO_ZZ_ACT_CLI_A1.pdf`;
-        const pdfBase64 = await generarPDFActaRecibo(datosClienteFirmante, nombreActaISO);
+        // PASO 1: Compilar y custodiar Certificado de Bitácora Completa + CSV en Drive para obtener URL del QR
+        mostrarProgresoCircular(20, "1/2 Compilando Bitácora Completa ISO 19650...");
+        const bitacoraPack = await compilarCertificadoBitacoraCompleta({
+            proyectoId: activeProjectId,
+            codigoProyecto: activeProjectCode,
+            nombreCertificadoISO: nombreBitacoraISO,
+            datosValidacion: datosClienteFirmante
+        });
 
+        mostrarProgresoCircular(48, "1/2 Resguardando Certificado de Bitácora y CSV en Drive...");
+        const resBit = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+                accion: "CUSTODIAR_BITACORA_PDF",
+                proyecto_id: activeProjectId,
+                codigo_proyecto: activeProjectCode,
+                usuario_nombre: signerName,
+                nombre_certificado: nombreBitacoraISO,
+                pdf_bitacora_base64: bitacoraPack.pdfBase64,
+                nombre_csv: nombreCsvISO,
+                csv_base64: bitacoraPack.csvBase64,
+                es_cierre_acta: true
+            })
+        });
+        const dataBit = await resBit.json();
+        if (dataBit.status !== "success") {
+            throw new Error(dataBit.message || "No se pudo custodiar el Certificado de Bitácora en Drive.");
+        }
+
+        const urlCertificadoBitacora = dataBit.url_certificado || "";
+
+        // PASO 2: Generar Acta de Satisfacción con QR apuntando al Certificado de Bitácora en Drive
+        if (btnSubmit) btnSubmit.innerText = "2/2 Estampando Acta y Sello QR...";
+        mostrarProgresoCircular(75, "2/2 Estampando Rúbrica y Código QR en Acta Formal...");
+
+        const pdfBase64 = await generarPDFActaRecibo(datosClienteFirmante, nombreActaISO, urlCertificadoBitacora);
+
+        mostrarProgresoCircular(90, "2/2 Custodiando Acta Oficial en 03_PUBLISHED...");
         const payloadAprobado = {
             accion: "APROBACION_CLIENTE",
             proyecto_id: activeProjectId,
@@ -470,7 +615,8 @@ async function ejecutarFirmaYAprobacionActa(e) {
             asunto: asunto,
             observaciones: observaciones,
             pdf_acta_base64: pdfBase64,
-            nombre_acta: nombreActaISO
+            nombre_acta: nombreActaISO,
+            url_certificado_bitacora: urlCertificadoBitacora
         };
 
         const res = await fetch(WEBHOOK_APPS_SCRIPT, {
@@ -480,8 +626,11 @@ async function ejecutarFirmaYAprobacionActa(e) {
         });
         const data = await res.json();
 
+        mostrarProgresoCircular(100, "¡Cierre contractual completado!");
+        setTimeout(ocultarProgresoCircular, 300);
+
         if (data.status === "success") {
-            alert(`✅ ¡Acta formal "${nombreActaISO}" generada y custodiada exitosamente en 03_PUBLISHED!`);
+            alert(`✅ ¡Acta formal "${nombreActaISO}" y Certificado de Bitácora "${nombreBitacoraISO}" custodiados exitosamente en 03_PUBLISHED!`);
             closeClientSignatureModal();
             limpiarLienzoFirma();
             loadFiles();
@@ -491,12 +640,153 @@ async function ejecutarFirmaYAprobacionActa(e) {
             alert("⚠️ " + data.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error al formalizar acta: " + err.message);
     } finally {
         if (btnSubmit) {
             btnSubmit.disabled = false;
             btnSubmit.innerText = "✅ Estampar Firma y Generar Acta Formal";
         }
+    }
+}
+
+async function exportarBitacoraManualPDF() {
+    if (!activeProjectId || !activeProjectCode) {
+        alert("⚠️ Seleccione primero un proyecto activo.");
+        return;
+    }
+
+    const nombreBitacoraISO = `${activeProjectCode}_INNO_ZZ_INF_LOG_A1.pdf`;
+    const nombreCsvISO = `${activeProjectCode}_INNO_ZZ_INF_LOG_A1.csv`;
+
+    try {
+        mostrarProgresoCircular(25, "Recopilando historial completo de bitácora...");
+        const bitacoraPack = await compilarCertificadoBitacoraCompleta({
+            proyectoId: activeProjectId,
+            codigoProyecto: activeProjectCode,
+            nombreCertificadoISO: nombreBitacoraISO,
+            datosValidacion: null
+        });
+
+        mostrarProgresoCircular(65, "Resguardando PDF y respaldo CSV en Google Drive...");
+        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+                accion: "CUSTODIAR_BITACORA_PDF",
+                proyecto_id: activeProjectId,
+                codigo_proyecto: activeProjectCode,
+                usuario_nombre: currentUser.nombre_completo,
+                nombre_certificado: nombreBitacoraISO,
+                pdf_bitacora_base64: bitacoraPack.pdfBase64,
+                nombre_csv: nombreCsvISO,
+                csv_base64: bitacoraPack.csvBase64,
+                es_cierre_acta: false
+            })
+        });
+        const data = await res.json();
+
+        mostrarProgresoCircular(95, "Preparando descarga local...");
+        // Descarga inmediata en el navegador del usuario
+        const bytesPdf = UtilitiesBase64ToUint8(bitacoraPack.pdfBase64);
+        const blobPdf = new Blob([bytesPdf], { type: "application/pdf" });
+        const urlBlob = URL.createObjectURL(blobPdf);
+        const a = document.createElement("a");
+        a.href = urlBlob;
+        a.download = nombreBitacoraISO;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(urlBlob);
+
+        mostrarProgresoCircular(100, "Bitácora exportada y custodiada");
+        setTimeout(ocultarProgresoCircular, 250);
+
+        if (data.status === "success") {
+            alert(`✅ Bitácora exportada (${bitacoraPack.totalEventos} eventos) y custodiada en 03_PUBLISHED / 03_Actas_y_Memorias.`);
+            loadFiles();
+            cargarTimelineActividad();
+        } else {
+            alert("⚠️ Se descargó el PDF localmente, pero Drive reportó: " + data.message);
+        }
+    } catch (err) {
+        ocultarProgresoCircular();
+        alert("Error al exportar bitácora: " + err.message);
+    }
+}
+
+async function abrirModalHistorialCompleto() {
+    if (!activeProjectId) return;
+    registrarAperturaModalEnHistorial("fullBitacoraModal");
+
+    const modal = document.getElementById("fullBitacoraModal");
+    const container = document.getElementById("fullBitacoraListContainer");
+    const title = document.getElementById("fullBitacoraModalTitle");
+    if (!modal || !container) return;
+
+    if (title) title.innerText = `🕒 Historial Completo de Auditoría — ${activeProjectCode || 'Proyecto'}`;
+    container.innerHTML = "<small style='color:#94a3b8;'>Cargando historial completo desde Supabase...</small>";
+
+    modal.style.display = "flex";
+    modal.classList.remove("modal-hidden");
+    modal.classList.add("modal-overlay");
+
+    const { data: logs, error } = await supabaseClient
+        .from("audit_logs")
+        .select("*")
+        .eq("proyecto_id", activeProjectId)
+        .order("id", { ascending: false });
+
+    if (error || !logs || logs.length === 0) {
+        container.innerHTML = "<small style='color:#94a3b8;'>No hay eventos registrados en este proyecto.</small>";
+        return;
+    }
+
+    logs.sort((a, b) => {
+        const timeA = new Date(a.version).getTime() || 0;
+        const timeB = new Date(b.version).getTime() || 0;
+        if (timeB !== timeA) return timeB - timeA;
+        return (b.id || 0) - (a.id || 0);
+    });
+
+    let html = `<div style="margin-bottom:8px; font-size:0.76rem; color:#38bdf8;">Total de registros auditados: <strong>${logs.length}</strong></div>`;
+    html += `<table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
+        <thead>
+            <tr style="background:#0f172a; color:#94a3b8; text-align:left;">
+                <th style="padding:6px;">Fecha / Hora</th>
+                <th style="padding:6px;">Contenedor</th>
+                <th style="padding:6px;">Evento / Entregable</th>
+                <th style="padding:6px;">Detalle / Enlace</th>
+            </tr>
+        </thead>
+        <tbody>`;
+
+    logs.forEach(l => {
+        const det = l.drive_file_url || "";
+        const detHtml = det.startsWith("http")
+            ? `<a href="${det}" target="_blank" style="color:#38bdf8; text-decoration:none;">🔗 Abrir Drive</a>`
+            : det;
+        html += `<tr style="border-bottom:1px solid #334155;">
+            <td style="padding:6px; color:#cbd5e1; white-space:nowrap;">${l.version || ''}</td>
+            <td style="padding:6px;"><span class="badge">${l.estado_destino || 'N/A'}</span></td>
+            <td style="padding:6px; font-weight:bold; color:#f8fafc;">${l.archivo_nombre}</td>
+            <td style="padding:6px; color:#94a3b8; white-space:normal; word-break:break-word;">${detHtml}</td>
+        </tr>`;
+    });
+
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+}
+
+function closeFullBitacoraModal(triggerHistory = true) {
+    const modal = document.getElementById("fullBitacoraModal");
+    if (modal) {
+        modal.style.display = "none";
+        modal.classList.remove("modal-overlay");
+        modal.classList.add("modal-hidden");
+    }
+    if (triggerHistory && window.history.state && window.history.state.modalOpen) {
+        window.history.back();
     }
 }
 
@@ -523,6 +813,12 @@ function registrarAperturaModalEnHistorial(modalId) {
 function cerrarCualquierModalAbierto(triggerHistoryBack = true) {
     let seCerro = false;
 
+    const bModal = document.getElementById("fullBitacoraModal");
+    if (bModal && (bModal.style.display === "flex" || bModal.classList.contains("modal-overlay"))) {
+        closeFullBitacoraModal(false);
+        seCerro = true;
+    }
+
     const sModal = document.getElementById("clientSignatureModal");
     if (sModal && (sModal.style.display === "flex" || sModal.classList.contains("modal-overlay"))) {
         closeClientSignatureModal(false);
@@ -531,13 +827,13 @@ function cerrarCualquierModalAbierto(triggerHistoryBack = true) {
 
     const cModal = document.getElementById("capturaConsolidadaModal");
     if (cModal && (cModal.style.display === "flex" || cModal.classList.contains("modal-overlay"))) {
-        cerrarModalCapturasConsolidadas();
+        if (typeof cerrarModalCapturasConsolidadas === "function") cerrarModalCapturasConsolidadas();
         seCerro = true;
     }
 
     const vModal = document.getElementById("viewerModal");
     if (vModal && (vModal.style.display === "flex" || vModal.classList.contains("modal-overlay"))) {
-        closeViewerModal(false);
+        if (typeof closeViewerModal === "function") closeViewerModal(false);
         seCerro = true;
     }
 
@@ -609,6 +905,23 @@ function filtrarPorSubcarpeta(sub) {
     actualizarBarraAccionesPorLote();
     renderizarBarraSubcarpetas();
     loadFiles();
+}
+
+// ==============================================================================
+// FILTRO RÁPIDO EN TABLA DE ENTREGABLES (SIN CONSULTA EXTRA A SUPABASE)
+// ==============================================================================
+function filtrarTablaEntregablesLocal() {
+    const input = document.getElementById("filesSearchInput");
+    const tbody = document.getElementById("filesTableBody");
+    if (!input || !tbody) return;
+
+    const termino = input.value.trim().toLowerCase();
+    const filas = tbody.querySelectorAll("tr");
+    filas.forEach(tr => {
+        if (tr.children.length < 2) return;
+        const textoFila = tr.innerText.toLowerCase();
+        tr.style.display = textoFila.includes(termino) ? "" : "none";
+    });
 }
 
 // ==============================================================================
@@ -755,17 +1068,21 @@ function recalcularPrevisualizacionNomenclatura() {
 
     const method = document.getElementById("uploadMethodSelect")?.value || "DIRECT";
     let extension = "pdf";
-    let extensionConflictiva = false;
+    let errorTecnico = "";
 
     if (method === "LINK") {
         extension = document.getElementById("isoDriveExtSelect")?.value || "pdf";
     } else {
         const fileInput = document.getElementById("fileLocalInput");
         if (fileInput && fileInput.files && fileInput.files.length > 0) {
-            extension = fileInput.files[0].name.split('.').pop().toLowerCase();
+            const fObj = fileInput.files[0];
+            extension = fObj.name.split('.').pop().toLowerCase();
             const permitidas = REGLAS_TIPO_EXTENSION[tipo] || [];
             if (!permitidas.includes(extension)) {
-                extensionConflictiva = true;
+                errorTecnico = `⚠️ <strong>Conflicto Técnico:</strong> El tipo seleccionado es [${tipo}] pero el archivo local cargado es (.${extension}). Extensión no compatible con la norma.`;
+            } else if (fObj.size > 15 * 1024 * 1024) {
+                const mb = (fObj.size / (1024 * 1024)).toFixed(1);
+                errorTecnico = `⚠️ <strong>Límite de Tamaño (${mb} MB):</strong> La carga directa soporta hasta 15 MB. Súbalo a su Google Drive y use el método <em>Enlace Google Drive (&gt; 15 MB)</em>.`;
             }
         } else {
             const permitidas = REGLAS_TIPO_EXTENSION[tipo] || ["pdf"];
@@ -799,9 +1116,9 @@ function recalcularPrevisualizacionNomenclatura() {
     folderHintSpan.innerText = subDetectada;
 
     if (alertBox) {
-        if (extensionConflictiva) {
+        if (errorTecnico) {
             alertBox.style.display = "block";
-            alertBox.innerHTML = `⚠️ <strong>Conflicto Técnico:</strong> El tipo seleccionado es [${tipo}] pero el archivo local cargado es (.${extension}). Extensión no compatible con la norma.`;
+            alertBox.innerHTML = errorTecnico;
         } else {
             alertBox.style.display = "none";
         }
@@ -809,7 +1126,7 @@ function recalcularPrevisualizacionNomenclatura() {
 
     const btnAdd = document.getElementById("btnAddToQueue");
     if (btnAdd) {
-        btnAdd.disabled = extensionConflictiva;
+        btnAdd.disabled = !!errorTecnico;
     }
 }
 
@@ -840,6 +1157,10 @@ function handleAgregarAColaEntrega(e) {
             return;
         }
         fileObj = fileInput.files[0];
+        if (fileObj.size > 15 * 1024 * 1024) {
+            alert("⚠️ El archivo supera los 15 MB permitidos para carga directa. Utilice 'Enlace Google Drive (> 15 MB)'.");
+            return;
+        }
         const extReal = fileObj.name.split('.').pop().toLowerCase();
         const permitidas = REGLAS_TIPO_EXTENSION[tipo] || [];
         if (!permitidas.includes(extReal)) {
@@ -946,10 +1267,13 @@ async function ejecutarSubidaLoteConsolidada() {
 
     try {
         const itemsPayload = [];
+        const total = stagedUploadList.length;
 
-        for (let i = 0; i < stagedUploadList.length; i++) {
+        for (let i = 0; i < total; i++) {
             const item = stagedUploadList[i];
-            if (btnSubmit) btnSubmit.innerText = `Codificando (${i + 1}/${stagedUploadList.length}): ${item.isoName}...`;
+            const pctPaso = Math.round(10 + ((i + 1) / total) * 45); // 10% -> 55%
+            mostrarProgresoCircular(pctPaso, `Codificando y verificando versiones (${i + 1}/${total}): ${item.isoName}`);
+            if (btnSubmit) btnSubmit.innerText = `Codificando (${i + 1}/${total})...`;
 
             let fileBase64 = null;
             let mimeType = "application/octet-stream";
@@ -976,7 +1300,6 @@ async function ejecutarSubidaLoteConsolidada() {
                 const partesGuionSexto = estadoCompletoSexto.split('-');
                 const sufijoNumerico = (partesGuionSexto.length > 1) ? `-${partesGuionSexto.slice(1).join('-')}` : "";
 
-                // Buscar todos los registros activos en la MISMA carpeta destino con la misma raíz
                 const { data: candidatos } = await supabaseClient
                     .from("audit_logs")
                     .select("*")
@@ -986,7 +1309,6 @@ async function ejecutarSubidaLoteConsolidada() {
                     .ilike("archivo_nombre", `${raizCincoCampos}_%.${extNueva}`)
                     .order("id", { ascending: false });
 
-                // Filtrar coincidencia exacta de identidad (misma raíz, mismo consecutivo numérico y no archivado)
                 const registrosPrevios = (candidatos || []).filter(reg => {
                     const nom = reg.archivo_nombre || "";
                     if (nom.includes("_OLD_") || nom.includes("_RETIRED_")) return false;
@@ -1015,7 +1337,6 @@ async function ejecutarSubidaLoteConsolidada() {
                     const baseVieja = prev.archivo_nombre.substring(0, prev.archivo_nombre.lastIndexOf('.'));
                     nombreViejoArchivado = `${baseVieja}_OLD_v${versionIndex}.${extOld}`;
 
-                    // Archivar el registro vigente y cualquier duplicado previo residual
                     for (let rIdx = 0; rIdx < registrosPrevios.length; rIdx++) {
                         const regToArchive = registrosPrevios[rIdx];
                         const nombreArch = (rIdx === 0) ? nombreViejoArchivado : `${baseVieja}_OLD_v${versionIndex + rIdx}.${extOld}`;
@@ -1043,7 +1364,8 @@ async function ejecutarSubidaLoteConsolidada() {
             });
         }
 
-        if (btnSubmit) btnSubmit.innerText = "Integrando paquete y generando remisión única...";
+        mostrarProgresoCircular(75, "Integrando paquete en Google Drive y enviando remisión...");
+        if (btnSubmit) btnSubmit.innerText = "Integrando paquete en Drive...";
 
         const payloadLote = {
             accion: "IMPORTAR_LOTE",
@@ -1060,6 +1382,9 @@ async function ejecutarSubidaLoteConsolidada() {
         });
         const data = await res.json();
 
+        mostrarProgresoCircular(100, "¡Paquete integrado exitosamente!");
+        setTimeout(ocultarProgresoCircular, 280);
+
         if (data.status === "success") {
             alert(`✅ ¡Paquete de ${data.total_cargados} entregables integrado con éxito y notificación transaccional única enviada!`);
             stagedUploadList.length = 0;
@@ -1070,6 +1395,7 @@ async function ejecutarSubidaLoteConsolidada() {
             alert("⚠️ " + data.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     } finally {
         if (btnSubmit) {
@@ -1080,59 +1406,80 @@ async function ejecutarSubidaLoteConsolidada() {
 }
 
 // ==============================================================================
-// AUTENTICACIÓN
+// PUENTE DE OBSERVACIONES Y EVIDENCIAS 3D
 // ==============================================================================
-async function handleLogin(e) {
+async function handleEnviarCapturasAlCDE(e) {
     e.preventDefault();
-    const emailInput = document.getElementById("emailInput");
-    if (!emailInput) return;
+    if (typeof capturasBandeja === "undefined" || capturasBandeja.length === 0) return;
 
-    const email = emailInput.value.trim();
-    if (!email) {
-        alert("Por favor ingrese su correo electrónico.");
+    const asunto = document.getElementById("capturaAsuntoInput").value.trim();
+    const detalle = document.getElementById("capturaDetalleInput").value.trim();
+    const esSubsanacion = document.getElementById("checkEsSubsanacion")?.checked || false;
+    const btnSubmit = document.getElementById("btnEnviarCapturasCDE");
+
+    if (!asunto || !detalle) {
+        alert("⚠️ Por favor ingrese asunto y detalle de la observación.");
         return;
     }
 
+    btnSubmit.disabled = true;
+    btnSubmit.innerText = "Compilando Informe PDF...";
+    mostrarProgresoCircular(35, "Compilando evidencias 3D en PDF ISO 19650...");
+
     try {
-        const { data: user, error } = await supabaseClient
-            .from("usuarios")
-            .select("*")
-            .eq("email", email)
-            .single();
+        const pdfReporteBase64 = await compilarInformePDFCapturas(asunto, detalle, capturasBandeja);
 
-        if (error || !user) {
-            alert("Usuario no registrado en la base de datos del CDE o error de conexión.");
-            console.error("Error Login Supabase:", error);
-            return;
+        mostrarProgresoCircular(75, "Publicando informe en Google Drive y notificando...");
+        const payload = {
+            accion: "REGISTRAR_OBSERVACION_CAPTURAS",
+            proyecto_id: activeProjectId,
+            codigo_proyecto: activeProjectCode,
+            rol_usuario: currentUser.cargo,
+            asunto: asunto,
+            detalle: detalle,
+            capturas_count: capturasBandeja.length,
+            es_subsanacion: esSubsanacion,
+            pdf_reporte_base64: pdfReporteBase64
+        };
+
+        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        mostrarProgresoCircular(100, "Informe publicado con éxito");
+        setTimeout(ocultarProgresoCircular, 250);
+
+        if (data.status === "success") {
+            alert("✅ ¡Informe de observación técnica en PDF compilado y publicado con éxito en el CDE!");
+            capturasBandeja.length = 0;
+            if (typeof actualizarBotonBandejaCapturas === "function") actualizarBotonBandejaCapturas();
+            if (typeof cerrarModalCapturasConsolidadas === "function") cerrarModalCapturasConsolidadas();
+            evaluarNotasTecnicasActivas();
+            cargarTimelineActividad();
+            loadFiles();
+        } else {
+            alert("⚠️ " + data.message);
         }
-
-        currentUser = user;
-
-        const userInfo = document.getElementById("userInfo");
-        if (userInfo) {
-            userInfo.innerHTML = `
-                <strong>${user.nombre_completo}</strong><br>
-                <small style="color: var(--accent-copper);">${user.cargo || 'SuperAdmin'}</small>
-            `;
-        }
-
-        document.getElementById("loginView").style.display = "none";
-        document.getElementById("dashboardView").style.display = "block";
-
-        const btnNewProject = document.getElementById("btnNewProject");
-        if (btnNewProject && user.cargo && (user.cargo.includes("BIM Manager") || user.cargo.includes("Director General") || user.cargo.includes("SUPER_ADMIN"))) {
-            btnNewProject.style.display = "block";
-        }
-
-        const btnUpload = document.getElementById("btnUploadFile");
-        if (btnUpload && currentUser.cargo !== "CLIENTE") {
-            btnUpload.style.display = "block";
-        }
-
-        loadProjects();
     } catch (err) {
-        alert("Excepción al intentar conectar con Supabase: " + err.message);
+        ocultarProgresoCircular();
+        alert("Error de comunicación: " + err.message);
+    } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerText = "🚀 Publicar en CDE";
     }
+}
+
+function UtilitiesBase64ToUint8(base64) {
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
 }
 
 // ==============================================================================
@@ -1206,6 +1553,9 @@ async function handleProjectChange(e) {
     selectedFilesForBatch.clear();
     stagedUploadList.length = 0;
     renderizarTablaColaEntrega();
+
+    const searchInput = document.getElementById("filesSearchInput");
+    if (searchInput) searchInput.value = "";
 
     const proyCodeInput = document.getElementById("isoProyectoInput");
     if (proyCodeInput) proyCodeInput.value = activeProjectCode || "PRY";
@@ -1414,6 +1764,8 @@ async function handleRevisorInstructionSubmit(e) {
 async function responderNotaTecnica(tipoRespuesta, comentario) {
     if (!confirm("¿Confirma registrar esta respuesta en el hilo técnico del proyecto?")) return;
 
+    mostrarProgresoCircular(50, "Registrando respuesta en el hilo técnico...");
+
     const payload = {
         accion: "RESPUESTA_NOTA_TECNICA",
         proyecto_id: activeProjectId,
@@ -1429,12 +1781,16 @@ async function responderNotaTecnica(tipoRespuesta, comentario) {
             body: JSON.stringify(payload)
         });
         const data = await res.json();
+        mostrarProgresoCircular(100, "Respuesta registrada");
+        setTimeout(ocultarProgresoCircular, 200);
+
         if (data.status === "success") {
             alert("✅ Respuesta registrada correctamente.");
             evaluarNotasTecnicasActivas();
             cargarTimelineActividad();
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error al registrar respuesta: " + err.message);
     }
 }
@@ -1477,6 +1833,7 @@ async function cargarTimelineActividad() {
         else if (eventoNombre.includes("REEMPLAZO")) { icono = "📦"; estiloTexto = "color: #fbbf24;"; }
         else if (eventoNombre.includes("CORRECCION")) { icono = "⚠️"; estiloTexto = "color: #f59e0b;"; }
         else if (eventoNombre.includes("RETIRO")) { icono = "📦"; estiloTexto = "color: #94a3b8;"; }
+        else if (eventoNombre.includes("BITACORA")) { icono = "📜"; estiloTexto = "color: #a78bfa;"; }
 
         let mensajeOriginal = l.drive_file_url || "";
         let asuntoCorto = mensajeOriginal.split(" | Detalle: ")[0];
@@ -1598,6 +1955,7 @@ function alternarSeleccionFila(nombreArchivo, estadoOrigen, estadoDestino) {
 function alternarSeleccionTodos(checkboxHeader) {
     const todosCheckboxes = document.querySelectorAll('.batch-checkbox-row');
     todosCheckboxes.forEach(cb => {
+        if (cb.closest("tr")?.style.display === "none") return;
         cb.checked = checkboxHeader.checked;
         const nombre = cb.dataset.nombre;
         const origen = cb.dataset.origen;
@@ -1676,6 +2034,8 @@ async function ejecutarPromocionPorLote(estadoOrigen, estadoDestino) {
     const confirmMsg = `¿Confirma promover este lote de ${listaLote.length} entregable(s) a ${estadoDestino}?\n\nSe emitirá UN SOLO correo estructurado para todo el paquete.`;
     if (!confirm(confirmMsg)) return;
 
+    mostrarProgresoCircular(35, `Promoviendo lote de ${listaLote.length} entregable(s) hacia ${estadoDestino}...`);
+
     const payload = {
         accion: "PROMOVER_LOTE",
         proyecto_id: activeProjectId,
@@ -1694,6 +2054,9 @@ async function ejecutarPromocionPorLote(estadoOrigen, estadoDestino) {
             body: JSON.stringify(payload)
         });
         const responseData = await res.json();
+        mostrarProgresoCircular(100, "Promoción en lote completada");
+        setTimeout(ocultarProgresoCircular, 250);
+
         if (responseData.status === "success") {
             alert(`✅ ¡Lote de ${listaLote.length} entregable(s) promovido exitosamente con notificación única!`);
             selectedFilesForBatch.clear();
@@ -1704,6 +2067,7 @@ async function ejecutarPromocionPorLote(estadoOrigen, estadoDestino) {
             alert("⚠️ " + responseData.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     }
 }
@@ -1713,6 +2077,8 @@ async function promoverArchivo(nombreArchivo, estadoOrigen, estadoDestino) {
     let nuevoNombreCalculado = recalcularEstadoEnNombre(nombreArchivo, nuevoEstadoISO);
 
     if (!confirm(`¿Confirma promover el archivo "${nombreArchivo}" a ${estadoDestino} como "${nuevoNombreCalculado}"?`)) return;
+
+    mostrarProgresoCircular(40, `Promoviendo "${nombreArchivo}" hacia ${estadoDestino}...`);
 
     const payload = {
         accion: "PROMOVER_ARCHIVO",
@@ -1733,6 +2099,9 @@ async function promoverArchivo(nombreArchivo, estadoOrigen, estadoDestino) {
             body: JSON.stringify(payload)
         });
         const responseData = await res.json();
+        mostrarProgresoCircular(100, "Promoción completada");
+        setTimeout(ocultarProgresoCircular, 250);
+
         if (responseData.status === "success") {
             alert("¡Promoción física en Drive procesada exitosamente!");
             loadFiles();
@@ -1741,17 +2110,19 @@ async function promoverArchivo(nombreArchivo, estadoOrigen, estadoDestino) {
             alert("⚠️ Error de promoción: " + responseData.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     }
 }
 
-// RETIRO Y ARCHIVO DE ENTREGABLES (HACIA 04_ARCHIVED)
 async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
     const motivo = prompt(`¿Confirma retirar y mover a ARCHIVED el entregable "${nombreArchivo}"?\n\nEscriba el motivo técnico del retiro (obligatorio):`);
     if (!motivo || motivo.trim() === "") {
         alert("⚠️ Es obligatorio registrar una justificación técnica para enviar un documento a ARCHIVED.");
         return;
     }
+
+    mostrarProgresoCircular(45, `Retirando y resguardando "${nombreArchivo}" en 04_ARCHIVED...`);
 
     const payload = {
         accion: "ARCHIVAR_ENTREGABLE",
@@ -1771,6 +2142,9 @@ async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
             body: JSON.stringify(payload)
         });
         const responseData = await res.json();
+        mostrarProgresoCircular(100, "Entregable archivado");
+        setTimeout(ocultarProgresoCircular, 220);
+
         if (responseData.status === "success") {
             alert("✅ Entregable retirado y resguardado en 04_ARCHIVED.");
             loadFiles();
@@ -1779,2357 +2153,65 @@ async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
             alert("⚠️ Error al archivar: " + responseData.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     }
 }
 
 // ==============================================================================
-// GENERACIÓN DE ACTA PDF FORMAL MULTIPÁGINA CON QR Y RÚBRICA (V2.6)
+// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v2.8)
 // ==============================================================================
-async function generarPDFActaRecibo(datosCliente, nombreActaISO) {
-    if (!window.PDFLib) {
-        await new Promise(resolve => {
-            const script = document.createElement("script");
-            script.src = "https://unpkg.com/pdf-lib/dist/pdf-lib.min.js";
-            script.onload = resolve;
-            document.head.appendChild(script);
-        });
-    }
-
-    const { PDFDocument, rgb, degrees, StandardFonts } = window.PDFLib;
-    const pdfDoc = await PDFDocument.create();
-    const pageWidth = 612;
-    const pageHeight = 792;
-
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    const fontOblique = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
-
-    const colorDark = rgb(15 / 255, 23 / 255, 42 / 255);
-    const colorCopper = rgb(217 / 255, 119 / 255, 6 / 255);
-    const colorSlate = rgb(100 / 255, 116 / 255, 139 / 255);
-    const colorBorder = rgb(203 / 255, 213 / 255, 225 / 255);
-
-    const leftMargin = 50;
-    const rightMargin = pageWidth - 50;
-    const printableWidth = rightMargin - leftMargin;
-
-    // Función auxiliar para estampar el Membrete Corporativo Completo (Opción A) y marca de agua en cada página
-    const dibujarMembreteYMarcaDeAgua = (targetPage) => {
-        targetPage.drawText("InnovArqZ", {
-            x: 130, y: 300, size: 76, font: fontBold,
-            color: rgb(15 / 255, 23 / 255, 42 / 255),
-            opacity: 0.035, rotate: degrees(32)
-        });
-
-        targetPage.drawText("Innov", { x: leftMargin, y: 740, size: 24, font: fontBold, color: colorDark });
-        targetPage.drawText("ArqZ", { x: leftMargin + 65, y: 740, size: 24, font: fontBold, color: colorCopper });
-        targetPage.drawText("SOLUCIONES INTEGRALES", { x: leftMargin, y: 726, size: 8, font: fontBold, color: colorSlate });
-        targetPage.drawText("Consultoría BIM/CIM • Arquitectura • Ingeniería", { x: leftMargin, y: 713, size: 7.5, font: fontBold, color: colorCopper });
-
-        const credDirector = "DIRECTOR: Arq. James R. Zuñiga C.";
-        const credMatricula = "M.P CPNAA No: A137812026-1122783013";
-        const credWeb = "PORTAFOLIO: www.innovarqzsas.com/portafolio";
-
-        targetPage.drawText(credDirector, { x: rightMargin - fontRegular.widthOfTextAtSize(credDirector, 7.5), y: 740, size: 7.5, font: fontRegular, color: colorDark });
-        targetPage.drawText(credMatricula, { x: rightMargin - fontRegular.widthOfTextAtSize(credMatricula, 7.5), y: 726, size: 7.5, font: fontRegular, color: colorDark });
-        targetPage.drawText(credWeb, { x: rightMargin - fontRegular.widthOfTextAtSize(credWeb, 7.5), y: 713, size: 7.5, font: fontRegular, color: colorDark });
-
-        const yLine = 700;
-        const copperWidth = printableWidth * 0.32;
-        targetPage.drawLine({ start: { x: leftMargin, y: yLine }, end: { x: leftMargin + copperWidth, y: yLine }, thickness: 2.5, color: colorCopper });
-        targetPage.drawLine({ start: { x: leftMargin + copperWidth, y: yLine }, end: { x: rightMargin, y: yLine }, thickness: 2.5, color: colorDark });
+function actualizarContadoresPestanas(files) {
+    const sets = {
+        "01_WIP": new Set(),
+        "02_SHARED": new Set(),
+        "03_PUBLISHED": new Set()
     };
+    let countArchived = 0;
 
-    // Función auxiliar para estampar la cabecera de la tabla de entregables
-    const dibujarCabeceraTabla = (targetPage, yTopHeader, esContinuacion = false) => {
-        if (esContinuacion) {
-            targetPage.drawText(`CONTINUACIÓN RELACIÓN DE ENTREGABLES (${activeProjectCode || 'PRY'}) • ACTA: ${nombreActaISO}`, {
-                x: leftMargin, y: yTopHeader + 10, size: 8.5, font: fontBold, color: colorCopper
-            });
-        }
+    (files || []).forEach(f => {
+        const nom = f.archivo_nombre || "";
+        const eDestino = f.estado_destino || "";
 
-        targetPage.drawRectangle({
-            x: leftMargin,
-            y: yTopHeader - 18,
-            width: printableWidth,
-            height: 18,
-            color: rgb(241 / 255, 245 / 255, 249 / 255),
-            borderColor: colorBorder,
-            borderWidth: 0.8
-        });
-
-        targetPage.drawText("#", { x: leftMargin + 8, y: yTopHeader - 12, size: 8, font: fontBold, color: colorSlate });
-        targetPage.drawText("CONTENEDOR DE INFORMACIÓN ISO 19650", { x: leftMargin + 28, y: yTopHeader - 12, size: 8, font: fontBold, color: colorSlate });
-        targetPage.drawText("VERSIÓN / FECHA", { x: rightMargin - 100, y: yTopHeader - 12, size: 8, font: fontBold, color: colorSlate });
-    };
-
-    // Creación de la primera página
-    let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
-    dibujarMembreteYMarcaDeAgua(currentPage);
-
-    // 2. TÍTULO PRINCIPAL Y REFERENCIA ISO 19650
-    currentPage.drawText("ACTA DE RECIBO A SATISFACCIÓN Y CIERRE DE HITO", { x: leftMargin, y: 668, size: 13, font: fontBold, color: colorDark });
-    currentPage.drawText(`ESTÁNDAR ISO 19650-2 • ID: ${nombreActaISO}`, { x: leftMargin, y: 652, size: 8.5, font: fontBold, color: colorCopper });
-
-    const fechaStr = new Date().toLocaleString("es-CO", { timeZone: "America/Bogota" });
-
-    // 3. CAJA DE METADATOS Y PARTES INTERVINIENTES
-    const yBoxTop = 640;
-    const boxHeight = 90;
-    currentPage.drawRectangle({
-        x: leftMargin,
-        y: yBoxTop - boxHeight,
-        width: printableWidth,
-        height: boxHeight,
-        color: rgb(248 / 255, 250 / 255, 252 / 255),
-        borderColor: colorBorder,
-        borderWidth: 1
-    });
-
-    const col1X = leftMargin + 14;
-    const col2X = leftMargin + 260;
-    const label1Offset = 85;
-    const label2Offset = 95;
-    let yRow = yBoxTop - 18;
-
-    currentPage.drawText("PROYECTO:", { x: col1X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${activeProjectCode || 'PRY-GENERAL'}`, { x: col1X + label1Offset, y: yRow, size: 9, font: fontBold, color: colorDark });
-
-    currentPage.drawText("FECHA / HORA:", { x: col2X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${fechaStr}`, { x: col2X + label2Offset, y: yRow, size: 8.5, font: fontRegular, color: colorDark });
-
-    yRow -= 18;
-    currentPage.drawText("CLIENTE:", { x: col1X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${currentUser.nombre_completo || 'Cliente'}`, { x: col1X + label1Offset, y: yRow, size: 8.5, font: fontBold, color: colorDark });
-
-    currentPage.drawText("CALIDAD / CARGO:", { x: col2X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${datosCliente.cargo}`, { x: col2X + label2Offset, y: yRow, size: 8.5, font: fontRegular, color: colorDark });
-
-    yRow -= 18;
-    currentPage.drawText("FIRMANTE:", { x: col1X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${datosCliente.nombre}`, { x: col1X + label1Offset, y: yRow, size: 8.5, font: fontRegular, color: colorDark });
-
-    currentPage.drawText("CORREO CDE:", { x: col2X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${currentUser.email || ''}`, { x: col2X + label2Offset, y: yRow, size: 8.5, font: fontRegular, color: colorSlate });
-
-    yRow -= 18;
-    currentPage.drawText("IDENTIFICACIÓN:", { x: col1X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText(`${datosCliente.tipoDoc} No. ${datosCliente.numDoc}`, { x: col1X + label1Offset, y: yRow, size: 8.5, font: fontBold, color: colorDark });
-
-    currentPage.drawText("ESTADO / HITO:", { x: col2X, y: yRow, size: 8, font: fontBold, color: colorSlate });
-    currentPage.drawText("APROBADO CONTRACTUAL (A1)", { x: col2X + label2Offset, y: yRow, size: 8.5, font: fontBold, color: colorCopper });
-
-    // 4. DECLARACIÓN DE CONFORMIDAD FORMAL
-    const yDecl = yBoxTop - boxHeight - 20;
-    currentPage.drawText("DECLARACIÓN DE CONFORMIDAD Y RECIBO A SATISFACCIÓN", { x: leftMargin, y: yDecl, size: 10.5, font: fontBold, color: colorCopper });
-    
-    const yDeclText = yDecl - 16;
-    currentPage.drawText("Por medio del presente documento, el cliente hace constar que INNOVARQZ SOLUCIONES INTEGRALES S.A.S. cumplió a cabalidad con el objeto contractual, alcance, especificaciones técnicas y entregables de información acordados. Se confirma la recepción a entera satisfacción de los modelos BIM, planimetrías y memorias técnicas, autorizándose formalmente el cierre del hito contractual y el resguardo inmutable en el repositorio 03_PUBLISHED.", {
-        x: leftMargin, y: yDeclText, size: 9.5, font: fontRegular, color: colorDark, maxWidth: printableWidth, lineHeight: 14
-    });
-
-    // 5. RELACIÓN COMPLETA DE ENTREGABLES APROBADOS (ORDEN CRONOLÓGICO DESCENDENTE COMO LA BITÁCORA)
-    const yList = yDeclText - 72;
-    currentPage.drawText("RELACIÓN DE ENTREGABLES TÉCNICOS APROBADOS (03_PUBLISHED):", { x: leftMargin, y: yList, size: 10, font: fontBold, color: colorDark });
-
-    const { data: files } = await supabaseClient
-        .from("audit_logs")
-        .select("*")
-        .eq("proyecto_id", activeProjectId)
-        .eq("estado_destino", "03_PUBLISHED")
-        .eq("activo", true)
-        .order("id", { ascending: false });
-
-    const unicosPublishedNombres = [];
-    const unicosPublishedMap = new Map();
-
-    if (files && files.length > 0) {
-        files.forEach(f => {
-            if (!f.archivo_nombre.includes("ACTA_") && !f.archivo_nombre.includes("NOTA_TECNICA") && !f.archivo_nombre.includes("CARGA DE ENTREGABLE") && !f.archivo_nombre.includes("PROMOCIÓN_") && !f.archivo_nombre.includes("CARGA_LOTE_ENTREGABLES")) {
-                if (!unicosPublishedMap.has(f.archivo_nombre)) {
-                    unicosPublishedMap.set(f.archivo_nombre, f);
-                }
-            }
-        });
-    }
-
-    const todosLosEntregables = Array.from(unicosPublishedMap.values()).sort((a, b) => {
-        const timeA = new Date(a.version).getTime() || 0;
-        const timeB = new Date(b.version).getTime() || 0;
-        if (timeB !== timeA) return timeB - timeA;
-        return (b.id || 0) - (a.id || 0);
-    });
-
-    todosLosEntregables.forEach(f => unicosPublishedNombres.push(f.archivo_nombre));
-
-    const yTable = yList - 16;
-    dibujarCabeceraTabla(currentPage, yTable, false);
-
-    let yRowFile = yTable - 32;
-
-    if (todosLosEntregables.length === 0) {
-        currentPage.drawText("No se registran contenedores adicionales en esta fase.", {
-            x: leftMargin + 28, y: yRowFile, size: 8.5, font: fontOblique, color: colorSlate
-        });
-        yRowFile -= 15;
-    } else {
-        for (let idx = 0; idx < todosLosEntregables.length; idx++) {
-            const f = todosLosEntregables[idx];
-
-            // Si la fila se acerca al pie de página (Y < 95), crear nueva hoja con membrete completo
-            if (yRowFile < 95) {
-                currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
-                dibujarMembreteYMarcaDeAgua(currentPage);
-                const yTopContinuacion = 660;
-                dibujarCabeceraTabla(currentPage, yTopContinuacion, true);
-                yRowFile = yTopContinuacion - 32;
-            }
-
-            currentPage.drawText(`${idx + 1}`, { x: leftMargin + 8, y: yRowFile, size: 8, font: fontBold, color: colorCopper });
-            currentPage.drawText(`${f.archivo_nombre}`, { x: leftMargin + 28, y: yRowFile, size: 8.5, font: fontRegular, color: colorDark });
-            currentPage.drawText(`${f.version || 'V1.0'}`, { x: rightMargin - 100, y: yRowFile, size: 8, font: fontRegular, color: colorSlate });
-            yRowFile -= 15;
-        }
-    }
-
-    // Cálculo Criptográfico SHA-256 sobre el 100% de los entregables
-    const semillaHash = `${nombreActaISO}|${activeProjectCode}|${datosCliente.nombre}|${datosCliente.numDoc}|${fechaStr}|${unicosPublishedNombres.join(';')}`;
-    const hashSHA256 = await calcularHashSHA256Local(semillaHash);
-
-    // 6. CÓDIGO QR COMPACTO OFFLINE
-    const manifiestoQRCompacto = 
-`INNOVARQZ CDE ISO 19650
-ACTA: ${nombreActaISO}
-PROY: ${activeProjectCode || 'PRY'}
-FECHA: ${fechaStr}
-CLIENTE: ${datosCliente.nombre} (${datosCliente.tipoDoc} ${datosCliente.numDoc})
-CARGO: ${datosCliente.cargo}
-TOTAL ITEMS: ${unicosPublishedNombres.length}
-HASH: ${hashSHA256.substring(0, 32)}
-ESTADO: A1 APROBADO`;
-
-    const qrSize = 95;
-    const qrPosX = leftMargin;
-
-    let ySignTop = 215;
-    if (yRowFile < 185) {
-        currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
-        dibujarMembreteYMarcaDeAgua(currentPage);
-        currentPage.drawText(`CIERRE Y SUSCRIPCIÓN NOTARIAL DEL ACTA • ID: ${nombreActaISO}`, {
-            x: leftMargin, y: 668, size: 10.5, font: fontBold, color: colorCopper
-        });
-        ySignTop = 625;
-    } else {
-        ySignTop = Math.min(220, yRowFile - 20);
-    }
-
-    let embeddedQR = null;
-    if (window.qrcode) {
-        try {
-            const qr = window.qrcode(0, 'M');
-            qr.addData(manifiestoQRCompacto);
-            qr.make();
-            const modCount = qr.getModuleCount();
-            const quietModules = 3;
-            const totalModules = modCount + (quietModules * 2);
-
-            const qrCanvas = document.createElement("canvas");
-            const qrCanvasSize = 500;
-            qrCanvas.width = qrCanvasSize;
-            qrCanvas.height = qrCanvasSize;
-            const qctx = qrCanvas.getContext("2d");
-
-            qctx.fillStyle = "#ffffff";
-            qctx.fillRect(0, 0, qrCanvasSize, qrCanvasSize);
-
-            qctx.fillStyle = "#0f172a";
-            const modPx = qrCanvasSize / totalModules;
-            for (let r = 0; r < modCount; r++) {
-                for (let c = 0; c < modCount; c++) {
-                    if (qr.isDark(r, c)) {
-                        qctx.fillRect(
-                            Math.round((c + quietModules) * modPx),
-                            Math.round((r + quietModules) * modPx),
-                            Math.ceil(modPx),
-                            Math.ceil(modPx)
-                        );
-                    }
-                }
-            }
-
-            const qrPngDataUrl = qrCanvas.toDataURL("image/png");
-            const qrBytes = UtilitiesBase64ToUint8(qrPngDataUrl.split(',')[1]);
-            embeddedQR = await pdfDoc.embedPng(qrBytes);
-        } catch (eQR) {
-            console.warn("Fallo en render QR canvas:", eQR);
-        }
-    }
-
-    // 7. SECCIÓN DE FIRMAS Y SELLOS AL FINAL DE LA LISTA (ALINEACIÓN SIMÉTRICA SIN LÍNEAS DIVISORIAS)
-    if (embeddedQR) {
-        currentPage.drawImage(embeddedQR, {
-            x: qrPosX,
-            y: ySignTop - qrSize,
-            width: qrSize,
-            height: qrSize
-        });
-    }
-
-    const infoTextX = qrPosX + qrSize + 14;
-    currentPage.drawText("CERTIFICACIÓN INSTITUCIONAL", { x: infoTextX, y: ySignTop - 6, size: 8.5, font: fontBold, color: colorCopper });
-    currentPage.drawText("ARQ. JAMES RAMIRO ZUÑIGA CAIPE", { x: infoTextX, y: ySignTop - 20, size: 9, font: fontBold, color: colorDark });
-    currentPage.drawText("Representante Legal", { x: infoTextX, y: ySignTop - 32, size: 8, font: fontRegular, color: colorSlate });
-    currentPage.drawText("INNOVARQZ SOLUCIONES INTEGRALES S.A.S.", { x: infoTextX, y: ySignTop - 44, size: 7.5, font: fontBold, color: colorDark });
-    currentPage.drawText("M.P CPNAA No: A137812026-1122783013", { x: infoTextX, y: ySignTop - 56, size: 7.5, font: fontRegular, color: colorSlate });
-    currentPage.drawText("Hash SHA-256 (Checksum):", { x: infoTextX, y: ySignTop - 70, size: 7, font: fontBold, color: colorDark });
-    currentPage.drawText(`${hashSHA256.substring(0, 28)}...`, { x: infoTextX, y: ySignTop - 81, size: 7, font: fontRegular, color: colorCopper });
-    currentPage.drawText("Sello Digital Notarial CDE • Verificación Offline", { x: infoTextX, y: ySignTop - 93, size: 6.8, font: fontRegular, color: colorSlate });
-
-    const colRightX = rightMargin - 210;
-
-    if (datosCliente.signaturePng) {
-        try {
-            const signatureBytes = UtilitiesBase64ToUint8(datosCliente.signaturePng.split(',')[1]);
-            const embeddedSignature = await pdfDoc.embedPng(signatureBytes);
-            currentPage.drawImage(embeddedSignature, {
-                x: colRightX,
-                y: ySignTop - 50,
-                width: 175,
-                height: 50
-            });
-        } catch (eSig) {
-            console.warn("Fallo incrustando rúbrica:", eSig);
-        }
-    }
-
-    currentPage.drawText(datosCliente.nombre.toUpperCase(), { x: colRightX, y: ySignTop - 64, size: 9.5, font: fontBold, color: colorDark });
-    currentPage.drawText(`${datosCliente.tipoDoc} No. ${datosCliente.numDoc}`, { x: colRightX, y: ySignTop - 76, size: 8.5, font: fontRegular, color: colorSlate });
-    currentPage.drawText(datosCliente.cargo, { x: colRightX, y: ySignTop - 88, size: 8.5, font: fontBold, color: colorDark });
-    currentPage.drawText(`Verificación CDE: ${currentUser.email || ''}`, { x: colRightX, y: ySignTop - 100, size: 7.5, font: fontRegular, color: colorSlate });
-
-    // 8. PIE DE PÁGINA CORPORATIVO Y NUMERACIÓN (PÁGINA X DE Y) EN TODAS LAS HOJAS DEL DOCUMENTO
-    const allPages = pdfDoc.getPages();
-    const totalPages = allPages.length;
-    const yFooterLine = 66;
-    const lineWeb = "Web Oficial: www.innovarqzsas.com";
-    const lineEmail = "Email: gerenciabim@innovarqzsas.com";
-    const lineTel = "TEL / WA: +57 315 850 5885";
-
-    allPages.forEach((p, idx) => {
-        p.drawLine({ start: { x: leftMargin, y: yFooterLine }, end: { x: rightMargin, y: yFooterLine }, thickness: 1, color: colorBorder });
-        p.drawText("InnovArqZ Soluciones Integrales", { x: leftMargin, y: 51, size: 8.5, font: fontBold, color: colorDark });
-        p.drawText('"Construimos juntos el valor de tus espacios', { x: leftMargin, y: 39, size: 7.5, font: fontOblique, color: colorDark });
-        p.drawText('DE PRINCIPIO A FIN"', { x: leftMargin, y: 27, size: 10, font: fontBold, color: colorCopper });
-
-        const pageNumText = `Página ${idx + 1} de ${totalPages}`;
-        const pageNumWidth = fontBold.widthOfTextAtSize(pageNumText, 8);
-        p.drawText(pageNumText, {
-            x: (pageWidth - pageNumWidth) / 2,
-            y: 39,
-            size: 8,
-            font: fontBold,
-            color: colorSlate
-        });
-
-        p.drawText(lineWeb, { x: rightMargin - fontRegular.widthOfTextAtSize(lineWeb, 7.5), y: 51, size: 7.5, font: fontRegular, color: colorDark });
-        p.drawText(lineEmail, { x: rightMargin - fontRegular.widthOfTextAtSize(lineEmail, 7.5), y: 39, size: 7.5, font: fontRegular, color: colorDark });
-        p.drawText(lineTel, { x: rightMargin - fontRegular.widthOfTextAtSize(lineTel, 7.5), y: 27, size: 7.5, font: fontBold, color: colorDark });
-    });
-
-    return await pdfDoc.saveAsBase64({ dataUri: false });
-}
-
-// ==============================================================================
-// GESTIÓN DEL VISOR MULTIMODAL
-// ==============================================================================
-async function openViewerModal(driveUrl, nombreArchivo) {
-    const ext = nombreArchivo.split('.').pop().toLowerCase();
-    const esMovilPequeno = window.innerWidth < 600;
-
-    let targetDirectUrl = driveUrl;
-    if (driveUrl.includes("drive.google.com/file/d/")) {
-        targetDirectUrl = driveUrl.replace("/view?usp=drivesdk", "/preview").replace("/view", "/preview");
-    }
-    currentExternalUrl = targetDirectUrl;
-
-    if (["mp4", "webm", "mov"].includes(ext)) {
-        if (esMovilPequeno) { window.open(targetDirectUrl, "_blank"); return; }
-        registrarAperturaModalEnHistorial("viewerModal");
-        desplegarModalIframe(targetDirectUrl, nombreArchivo, false);
-        return;
-    }
-
-    if (ext === "ifc") {
-        registrarAperturaModalEnHistorial("viewerModal");
-        desplegarModalIFC(driveUrl, nombreArchivo);
-        return;
-    }
-
-    if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
-        registrarAperturaModalEnHistorial("viewerModal");
-        desplegarModalImagen(driveUrl, nombreArchivo);
-        return;
-    }
-
-    registrarAperturaModalEnHistorial("viewerModal");
-    desplegarModalIframe(targetDirectUrl, nombreArchivo, esMovilPequeno);
-}
-
-function openCurrentInExternalTab() {
-    if (currentExternalUrl) window.open(currentExternalUrl, "_blank");
-}
-
-function desplegarModalIframe(url, titulo, mostrarZoomControls) {
-    const modal = document.getElementById("viewerModal");
-    const scalerWrapper = document.getElementById("iframeScalerWrapper");
-    const frame = document.getElementById("modalViewerFrame");
-    const imgWrapper = document.getElementById("imageViewerWrapper");
-    const ifcCont = document.getElementById("modalIfcContainer");
-    const loading = document.getElementById("viewerLoadingIndicator");
-    const title = document.getElementById("viewerTitle");
-    const zoomControls = document.getElementById("viewerFloatingZoomControls");
-
-    if (!modal) return;
-    title.innerText = `Previsualizando: ${titulo}`;
-
-    if (imgWrapper) imgWrapper.style.display = "none";
-    if (ifcCont) ifcCont.style.display = "none";
-    if (loading) loading.style.display = "none";
-
-    resetActiveZoom();
-    activeZoomTarget = "PDF";
-
-    scalerWrapper.style.display = "flex";
-    if (zoomControls) zoomControls.style.display = mostrarZoomControls ? "flex" : "none";
-
-    modal.style.display = "flex";
-    modal.classList.remove("modal-hidden");
-    modal.classList.add("modal-overlay");
-
-    setTimeout(() => {
-        if (frame.contentWindow) frame.contentWindow.location.replace(url);
-        else frame.src = url;
-    }, 40);
-}
-
-function desplegarModalImagen(driveUrl, titulo) {
-    const modal = document.getElementById("viewerModal");
-    const scalerWrapper = document.getElementById("iframeScalerWrapper");
-    const frame = document.getElementById("modalViewerFrame");
-    const imgWrapper = document.getElementById("imageViewerWrapper");
-    const imgElement = document.getElementById("modalImageViewer");
-    const ifcCont = document.getElementById("modalIfcContainer");
-    const loading = document.getElementById("viewerLoadingIndicator");
-    const title = document.getElementById("viewerTitle");
-    const zoomControls = document.getElementById("viewerFloatingZoomControls");
-
-    if (!modal) return;
-    title.innerText = `Previsualizando: ${titulo}`;
-
-    if (scalerWrapper) scalerWrapper.style.display = "none";
-    if (frame) frame.src = "about:blank";
-    if (ifcCont) ifcCont.style.display = "none";
-    if (loading) loading.style.display = "none";
-
-    resetActiveZoom();
-    activeZoomTarget = "IMAGE";
-
-    imgWrapper.style.display = "flex";
-    if (zoomControls) zoomControls.style.display = "flex";
-
-    let imgDirectUrl = driveUrl;
-    const match = driveUrl.match(/[-\w]{25,}/);
-    if (match) {
-        imgDirectUrl = `https://www.googleapis.com/drive/v3/files/${match[0]}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`;
-    }
-    imgElement.src = imgDirectUrl;
-
-    modal.style.display = "flex";
-    modal.classList.remove("modal-hidden");
-    modal.classList.add("modal-overlay");
-}
-
-async function desplegarModalIFC(driveUrl, titulo) {
-    const modal = document.getElementById("viewerModal");
-    const scalerWrapper = document.getElementById("iframeScalerWrapper");
-    const frame = document.getElementById("modalViewerFrame");
-    const imgWrapper = document.getElementById("imageViewerWrapper");
-    const ifcCont = document.getElementById("modalIfcContainer");
-    const loading = document.getElementById("viewerLoadingIndicator");
-    const title = document.getElementById("viewerTitle");
-    const zoomControls = document.getElementById("viewerFloatingZoomControls");
-
-    if (!modal) return;
-    title.innerText = `Previsualizando BIM 3D: ${titulo}`;
-
-    if (scalerWrapper) scalerWrapper.style.display = "none";
-    if (frame) frame.src = "about:blank";
-    if (imgWrapper) imgWrapper.style.display = "none";
-    if (zoomControls) zoomControls.style.display = "none";
-
-    resetActiveZoom();
-    activeZoomTarget = null;
-
-    ifcCont.style.display = "block";
-
-    if (loading) {
-        loading.style.display = "block";
-        loading.innerHTML = `<div style="margin-bottom:6px;">⏳ Descargando modelo desde Google Drive...</div><small style="color:#38bdf8;">(Procesando geometría BIM 3D con That Open Company v0.0.78)</small>`;
-    }
-
-    modal.style.display = "flex";
-    modal.classList.remove("modal-hidden");
-    modal.classList.add("modal-overlay");
-
-    try {
-        await inicializarVisorIFC(driveUrl, ifcCont);
-    } catch (err) {
-        console.error("Error al cargar IFC 3D:", err);
-        alert("⚠️ No se pudo inicializar la geometría del modelo IFC: " + err.message);
-    } finally {
-        if (loading) loading.style.display = "none";
-    }
-}
-
-function closeViewerModal(triggerHistory = true) {
-    const modal = document.getElementById("viewerModal");
-    const scalerWrapper = document.getElementById("iframeScalerWrapper");
-    const frame = document.getElementById("modalViewerFrame");
-    const imgWrapper = document.getElementById("imageViewerWrapper");
-    const ifcCont = document.getElementById("modalIfcContainer");
-    const loading = document.getElementById("viewerLoadingIndicator");
-    const zoomControls = document.getElementById("viewerFloatingZoomControls");
-    const dragOverlay = document.getElementById("dragCaptureOverlay");
-
-    if (frame) frame.src = "about:blank";
-    if (scalerWrapper) scalerWrapper.style.display = "none";
-    if (imgWrapper) imgWrapper.style.display = "none";
-    if (zoomControls) zoomControls.style.display = "none";
-    if (dragOverlay) dragOverlay.style.display = "none";
-    if (loading) loading.style.display = "none";
-
-    resetActiveZoom();
-    ocultarMenuHerramientasIFC();
-    ocultarMenuContextualIFC();
-    cerrarCardPropiedadesIFC();
-    cancelarHerramientaActiva();
-    cerrarPanelNivelesIFC();
-
-    if (ifcAnimationId) {
-        cancelAnimationFrame(ifcAnimationId);
-        ifcAnimationId = null;
-    }
-    if (ifcRenderer) {
-        if (ifcRenderer.domElement && ifcRenderer.domElement.parentNode) {
-            ifcRenderer.domElement.parentNode.removeChild(ifcRenderer.domElement);
-        }
-        ifcRenderer.dispose();
-        ifcRenderer = null;
-    }
-    if (ifcCont) ifcCont.style.display = "none";
-
-    if (ifcApiInstance && currentLoadedModelID !== null) {
-        try { ifcApiInstance.CloseModel(currentLoadedModelID); } catch(e){}
-        currentLoadedModelID = null;
-    }
-
-    modalActivoId = null;
-    currentExternalUrl = "";
-
-    if (modal) {
-        modal.style.setProperty("display", "none", "important");
-        modal.classList.remove("modal-overlay");
-        modal.classList.add("modal-hidden");
-    }
-
-    if (triggerHistory && window.history.state && window.history.state.modalOpen) {
-        window.history.back();
-    }
-}
-
-// ==============================================================================
-// GESTIÓN UNIVERSAL DE ZOOM Y PANEO
-// ==============================================================================
-function setupUniversalZoomInteractions() {
-    const container = document.getElementById("viewerContainer");
-    const dragOverlay = document.getElementById("dragCaptureOverlay");
-    if (!container || !dragOverlay) return;
-
-    container.addEventListener("wheel", (e) => {
-        if (activeZoomTarget === "IMAGE" || activeZoomTarget === "PDF") {
-            e.preventDefault();
-            const delta = e.deltaY > 0 ? -0.25 : 0.25;
-            zoomActiveElement(delta);
-        }
-    }, { passive: false });
-
-    dragOverlay.addEventListener("mousedown", (e) => {
-        if (activeZoomScale <= 1) return;
-        isPanningActive = true;
-        startPanX = e.clientX - activePanX;
-        startPanY = e.clientY - activePanY;
-    });
-
-    window.addEventListener("mousemove", (e) => {
-        if (!isPanningActive) return;
-        activePanX = e.clientX - startPanX;
-        activePanY = e.clientY - startPanY;
-        applyActiveTransform();
-    });
-
-    window.addEventListener("mouseup", () => { isPanningActive = false; });
-
-    dragOverlay.addEventListener("touchstart", (e) => {
-        if (e.touches.length === 1 && activeZoomScale > 1) {
-            isPanningActive = true;
-            startPanX = e.touches[0].clientX - activePanX;
-            startPanY = e.touches[0].clientY - activePanY;
-        } else if (e.touches.length === 2) {
-            touchStartDist = getTouchDistance(e.touches);
-        }
-    }, { passive: true });
-
-    dragOverlay.addEventListener("touchmove", (e) => {
-        if (e.touches.length === 1 && isPanningActive) {
-            activePanX = e.touches[0].clientX - startPanX;
-            activePanY = e.touches[0].clientY - startPanY;
-            applyActiveTransform();
-        } else if (e.touches.length === 2) {
-            const currentDist = getTouchDistance(e.touches);
-            const diff = currentDist - touchStartDist;
-            if (Math.abs(diff) > 5) {
-                zoomActiveElement(diff * 0.006);
-                touchStartDist = currentDist;
-            }
-        }
-    }, { passive: true });
-
-    dragOverlay.addEventListener("touchend", () => { isPanningActive = false; });
-}
-
-function getTouchDistance(touches) {
-    const dx = touches[0].clientX - touches[1].clientX;
-    const dy = touches[0].clientY - touches[1].clientY;
-    return Math.sqrt(dx * dx + dy * dy);
-}
-
-function zoomActiveElement(delta) {
-    activeZoomScale = Math.min(Math.max(1, activeZoomScale + delta), 4.5);
-    const dragOverlay = document.getElementById("dragCaptureOverlay");
-    if (dragOverlay) dragOverlay.style.display = (activeZoomScale > 1) ? "block" : "none";
-    if (activeZoomScale === 1) { activePanX = 0; activePanY = 0; }
-    applyActiveTransform();
-}
-
-function resetActiveZoom() {
-    activeZoomScale = 1;
-    activePanX = 0;
-    activePanY = 0;
-    const dragOverlay = document.getElementById("dragCaptureOverlay");
-    if (dragOverlay) dragOverlay.style.display = "none";
-    applyActiveTransform();
-}
-
-function applyActiveTransform() {
-    const transformStyle = `translate(${activePanX}px, ${activePanY}px) scale(${activeZoomScale})`;
-    if (activeZoomTarget === "IMAGE") {
-        const img = document.getElementById("modalImageViewer");
-        if (img) img.style.transform = transformStyle;
-    } else if (activeZoomTarget === "PDF") {
-        const frame = document.getElementById("modalViewerFrame");
-        if (frame) frame.style.transform = transformStyle;
-    }
-}
-
-// ==============================================================================
-// MOTOR BIM OPEN SOURCE 3D (PARAMÉTRICO 1:1 CON COTAS NATIVAS v0.0.78)
-// ==============================================================================
-async function obtenerConstructorIfcAPI() {
-    if (window.WebIFC && window.WebIFC.IfcAPI) return window.WebIFC.IfcAPI;
-    if (window.IfcAPI) return window.IfcAPI;
-
-    try {
-        const modulo = await import("https://cdn.jsdelivr.net/npm/web-ifc@0.0.78/web-ifc-api.js");
-        if (modulo && modulo.IfcAPI) return modulo.IfcAPI;
-        if (modulo && modulo.default && modulo.default.IfcAPI) return modulo.default.IfcAPI;
-    } catch (e) {
-        console.warn("Fallback dynamic import v0.0.78 no disponible:", e);
-    }
-    throw new Error("No se pudo cargar la librería WebIFC v0.0.78 en el navegador.");
-}
-
-async function inicializarVisorIFC(fileUrl, container) {
-    if (ifcRenderer && ifcRenderer.domElement && ifcRenderer.domElement.parentNode === container) {
-        container.removeChild(ifcRenderer.domElement);
-    }
-    ifcMeshesList.length = 0;
-    ifcEdgesList.length = 0;
-    ifcBuildingStoreys = [];
-    lastClickedMesh = null;
-    walkLastKnownPosition = null;
-    wasWalkingBeforeMeasure = false;
-
-    Object.keys(ifcCategoriesMap).forEach(k => delete ifcCategoriesMap[k]);
-
-    limpiarMedicionIFC();
-    cancelarHerramientaActiva();
-    cerrarPanelNivelesIFC();
-    cerrarPanelVisibilidadBIM();
-    ocultarMenuHerramientasIFC();
-    ocultarMenuContextualIFC();
-
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 550;
-
-    ifcScene = new THREE.Scene();
-    ifcScene.background = new THREE.Color(0x1e293b);
-
-    ifcCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 3000);
-    ifcCamera.position.set(35, 25, 35);
-
-    ifcRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-    ifcRenderer.setSize(width, height);
-    ifcRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    ifcRenderer.outputEncoding = THREE.sRGBEncoding;
-    ifcRenderer.localClippingEnabled = true;
-    container.insertBefore(ifcRenderer.domElement, container.firstChild);
-
-    ifcControls = new THREE.OrbitControls(ifcCamera, ifcRenderer.domElement);
-    ifcControls.enableDamping = true;
-    ifcControls.dampingFactor = 0.08;
-
-    ifcControls.mouseButtons = {
-        LEFT: THREE.MOUSE.NONE,
-        MIDDLE: THREE.MOUSE.PAN,
-        RIGHT: THREE.MOUSE.NONE
-    };
-
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x475569, 0.65);
-    hemiLight.position.set(0, 60, 0);
-    ifcScene.add(hemiLight);
-
-    const sunLight = new THREE.DirectionalLight(0xfff8ee, 0.55);
-    sunLight.position.set(45, 65, 35);
-    ifcScene.add(sunLight);
-
-    const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.35);
-    fillLight.position.set(-45, 20, -35);
-    ifcScene.add(fillLight);
-
-    raycaster = new THREE.Raycaster();
-    mousePointer = new THREE.Vector2();
-
-    container.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        desplegarMenuContextualIFC(e);
-    });
-
-    window.addEventListener('click', (e) => {
-        const menuCtx = document.getElementById("ifcContextMenu");
-        if (menuCtx && menuCtx.style.display === "flex" && !menuCtx.contains(e.target)) {
-            ocultarMenuContextualIFC();
-        }
-
-        const menuTools = document.getElementById("ifcToolsDropdownMenu");
-        const btnToggleTools = document.getElementById("btnToggleToolMenu");
-        if (menuTools && menuTools.style.display === "block") {
-            if (!menuTools.contains(e.target) && btnToggleTools && !btnToggleTools.contains(e.target)) {
-                ocultarMenuHerramientasIFC();
-            }
-        }
-    });
-
-    let isMiddleShiftOrbit = false;
-    let lastMiddlePos = { x: 0, y: 0 };
-
-    window.addEventListener('mousedown', (e) => {
-        if (e.button === 1 && e.shiftKey && !isWalkModeActive) {
-            isMiddleShiftOrbit = true;
-            lastMiddlePos.x = e.clientX;
-            lastMiddlePos.y = e.clientY;
-            e.preventDefault();
-        }
-    });
-
-    window.addEventListener('mousemove', (e) => {
-        if (isMiddleShiftOrbit && ifcControls && !isWalkModeActive) {
-            const deltaX = e.clientX - lastMiddlePos.x;
-            const deltaY = e.clientY - lastMiddlePos.y;
-            lastMiddlePos.x = e.clientX;
-            lastMiddlePos.y = e.clientY;
-
-            const rotateSpeed = 0.005;
-            const offset = ifcCamera.position.clone().sub(ifcControls.target);
-            let radius = offset.length();
-            let theta = Math.atan2(offset.x, offset.z);
-            let phi = Math.acos(Math.max(-1, Math.min(1, offset.y / radius)));
-
-            theta -= deltaX * rotateSpeed;
-            phi -= deltaY * rotateSpeed;
-            phi = Math.max(0.01, Math.min(Math.PI - 0.01, phi));
-
-            offset.x = radius * Math.sin(phi) * Math.sin(theta);
-            offset.y = radius * Math.cos(phi);
-            offset.z = radius * Math.sin(phi) * Math.cos(theta);
-
-            ifcCamera.position.copy(ifcControls.target).add(offset);
-            ifcCamera.lookAt(ifcControls.target);
-        }
-    });
-
-    window.addEventListener('mouseup', (e) => {
-        if (e.button === 1) isMiddleShiftOrbit = false;
-    });
-
-    ifcRenderer.domElement.addEventListener('pointerdown', (e) => {
-        pointerDownPos.x = e.clientX;
-        pointerDownPos.y = e.clientY;
-
-        // V2.6: Permitir girar la cabeza libremente en modo caminar aunque la regla esté activa
-        if (isWalkModeActive && !isPickSlabModeActive && (e.button === 0 || e.pointerType === 'touch')) {
-            walkIsDraggingLook = true;
-            walkLastMousePos.x = e.clientX;
-            walkLastMousePos.y = e.clientY;
-        }
-    });
-
-    window.addEventListener('pointermove', (e) => {
-        if (isWalkModeActive && walkIsDraggingLook && !isPickSlabModeActive) {
-            const deltaX = e.clientX - walkLastMousePos.x;
-            const deltaY = e.clientY - walkLastMousePos.y;
-            walkLastMousePos.x = e.clientX;
-            walkLastMousePos.y = e.clientY;
-
-            const factorSensibilidad = (e.pointerType === 'touch') ? 0.0125 : 0.0035;
-
-            walkYaw -= deltaX * factorSensibilidad;
-            walkPitch -= deltaY * factorSensibilidad;
-            walkPitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, walkPitch));
-
-            aplicarRotacionCaminar();
-        }
-    });
-
-    window.addEventListener('pointerup', (e) => {
-        if (isWalkModeActive && (e.button === 0 || e.pointerType === 'touch')) {
-            walkIsDraggingLook = false;
-        }
-
-        const deltaX = Math.abs(e.clientX - pointerDownPos.x);
-        const deltaY = Math.abs(e.clientY - pointerDownPos.y);
-
-        // Aislamiento estricto: Sólo procesar clic sobre el modelo si el objetivo es directamente el canvas 3D
-        if (deltaX < 6 && deltaY < 6 && (e.button === 0 || e.pointerType === 'touch')) {
-            if (e.target === ifcRenderer.domElement) {
-                if (isMeasureToolActive || isPickSlabModeActive || !isWalkModeActive) {
-                    onIfcModelClick(e);
-                }
-            }
-        }
-    });
-
-    function animate() {
-        ifcAnimationId = requestAnimationFrame(animate);
-
-        // V2.6: Jamás invocar ifcControls.update() si isWalkModeActive es true, evitando que la cámara salte hacia arriba
-        if (isWalkModeActive && !isPickSlabModeActive) {
-            actualizarFisicaCaminar(walkClock.getDelta());
-        } else if (ifcControls && !isWalkModeActive) {
-            ifcControls.update();
-        }
-
-        if (ifcRenderer && ifcScene && ifcCamera) {
-            ifcRenderer.render(ifcScene, ifcCamera);
-        }
-    }
-    walkClock.start();
-    animate();
-
-    if (ifcApiInstance && currentLoadedModelID !== null) {
-        try { ifcApiInstance.CloseModel(currentLoadedModelID); } catch(e){}
-    }
-    ifcApiInstance = null;
-
-    const IfcAPIClass = await obtenerConstructorIfcAPI();
-    ifcApiInstance = new IfcAPIClass();
-    ifcApiInstance.SetWasmPath("https://cdn.jsdelivr.net/npm/web-ifc@0.0.78/");
-    await ifcApiInstance.Init();
-
-    let fileId = "";
-    const match = fileUrl.match(/[-\w]{25,}/);
-    if (match) fileId = match[0];
-    if (!fileId) throw new Error("No se pudo detectar el ID del archivo en Google Drive.");
-
-    const directApiUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`;
-    const response = await fetch(directApiUrl);
-    if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Error en Google Drive API (${response.status}): ${errorText}`);
-    }
-
-    const buffer = await response.arrayBuffer();
-    const bytesArray = new Uint8Array(buffer);
-
-    const modelSettings = {
-        COORDINATE_TO_ORIGIN: false,
-        USE_FAST_BOOLS: true
-    };
-
-    currentLoadedModelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
-    ifcCurrentGroup = new THREE.Group();
-
-    ifcClippingPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
-
-    const edgeLineMaterial = new THREE.LineBasicMaterial({
-        color: 0x475569,
-        transparent: true,
-        opacity: 0.45,
-        clippingPlanes: [ifcClippingPlane]
-    });
-
-    ifcApiInstance.StreamAllMeshes(currentLoadedModelID, (flatMesh) => {
-        const placedGeometries = flatMesh.geometries;
-        const realElementExpressID = flatMesh.expressID;
-
-        let rawClass = "OTHER";
-        try {
-            const lineaData = ifcApiInstance.GetLine(currentLoadedModelID, realElementExpressID);
-            if (lineaData && lineaData.__proto__ && lineaData.__proto__.constructor) {
-                rawClass = String(lineaData.__proto__.constructor.name).toUpperCase();
-            }
-        } catch (errParse) {}
-
-        const metaCat = resolverMetadataCategoriaBIM(rawClass);
-        const categoriaKey = metaCat.key;
-
-        if (!ifcCategoriesMap[categoriaKey]) {
-            ifcCategoriesMap[categoriaKey] = {
-                label: metaCat.label,
-                meshes: [],
-                visible: true
-            };
-        }
-
-        for (let i = 0; i < placedGeometries.size(); i++) {
-            const placedGeometry = placedGeometries.get(i);
-            const meshGeometry = ifcApiInstance.GetGeometry(currentLoadedModelID, placedGeometry.geometryExpressID);
-
-            const verts = ifcApiInstance.GetVertexArray(meshGeometry.GetVertexData(), meshGeometry.GetVertexDataSize());
-            const indices = ifcApiInstance.GetIndexArray(meshGeometry.GetIndexData(), meshGeometry.GetIndexDataSize());
-
-            if (verts.length === 0 || indices.length === 0) continue;
-
-            const bufferGeometry = new THREE.BufferGeometry();
-            const posFloats = new Float32Array(verts.length / 2);
-            for (let j = 0; j < verts.length; j += 6) {
-                posFloats[j / 2]     = verts[j];
-                posFloats[j / 2 + 1] = verts[j + 1];
-                posFloats[j / 2 + 2] = verts[j + 2];
-            }
-
-            bufferGeometry.setAttribute('position', new THREE.BufferAttribute(posFloats, 3));
-            bufferGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
-            bufferGeometry.computeVertexNormals();
-
-            const col = placedGeometry.color;
-            const esTransparente = col.w < 0.95;
-
-            const material = new THREE.MeshStandardMaterial({
-                color: new THREE.Color(col.x, col.y, col.z),
-                opacity: col.w,
-                transparent: esTransparente,
-                roughness: 0.5,
-                metalness: 0.05,
-                side: THREE.DoubleSide,
-                clippingPlanes: [ifcClippingPlane],
-                clipShadows: true
-            });
-
-            const mesh = new THREE.Mesh(bufferGeometry, material);
-            const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
-            mesh.applyMatrix4(matrix);
-
-            mesh.userData = {
-                expressID: realElementExpressID,
-                geometryExpressID: placedGeometry.geometryExpressID,
-                modelID: currentLoadedModelID,
-                esPuerta: (categoriaKey === "DOOR"),
-                esLosa: (categoriaKey === "SLAB"),
-                categoriaBIM: categoriaKey
-            };
-
-            ifcCategoriesMap[categoriaKey].meshes.push(mesh);
-
-            if (!esTransparente && posFloats.length < 6000) {
-                const edges = new THREE.EdgesGeometry(bufferGeometry, 24);
-                const lineSegments = new THREE.LineSegments(edges, edgeLineMaterial);
-                lineSegments.visible = ifcEdgesVisible;
-                mesh.add(lineSegments);
-                ifcEdgesList.push(lineSegments);
-            }
-
-            ifcCurrentGroup.add(mesh);
-            ifcMeshesList.push(mesh);
-        }
-    });
-
-    const box = new THREE.Box3().setFromObject(ifcCurrentGroup);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-
-    ifcCurrentGroup.position.x -= center.x;
-    ifcCurrentGroup.position.z -= center.z;
-    ifcCurrentGroup.position.y = 0;
-
-    ifcScene.add(ifcCurrentGroup);
-
-    ifcGridHelper = new THREE.GridHelper(Math.max(size.x, size.z) * 1.5, 50, 0x475569, 0x334155);
-    ifcGridHelper.position.y = box.min.y - 0.05;
-    ifcScene.add(ifcGridHelper);
-
-    ifcModelBounds.center.set(0, center.y, 0);
-    ifcModelBounds.size.copy(size);
-    ifcModelBounds.maxDim = Math.max(size.x, size.y, size.z);
-    ifcModelBounds.minY = box.min.y;
-    ifcModelBounds.maxY = box.max.y;
-
-    extraerNivelesDelModeloIFC();
-    configurarEscuchadoresVisorDiferidos();
-    configurarPlanoCorte();
-    ajustarVistaModeloIFC();
-}
-
-// ==============================================================================
-// GESTIÓN DE LA BANDEJA LATERAL ACOPLABLE Y ACORDEÓN (VERSIÓN 2.6)
-// ==============================================================================
-function abrirHerramientaEnBandeja(panelId) {
-    const sideTray = document.getElementById("ifcSideTray");
-    const panel = document.getElementById(panelId);
-    if (!panel) return;
-
-    if (sideTray) sideTray.style.setProperty("display", "flex", "important");
-    panel.style.setProperty("display", "block", "important");
-
-    const body = panel.querySelector(".tray-card-body");
-    const toggleIcon = panel.querySelector(".btn-tray-toggle");
-    if (body) body.style.display = "block";
-    if (toggleIcon) toggleIcon.innerText = "▾";
-}
-
-function cerrarHerramientaDeBandeja(panelId) {
-    const panel = document.getElementById(panelId);
-    if (panel) panel.style.display = "none";
-
-    const sideTray = document.getElementById("ifcSideTray");
-    if (sideTray) {
-        const panelesAbiertos = Array.from(sideTray.querySelectorAll(".ifc-tray-card"))
-            .filter(card => card.style.display !== "none");
-        if (panelesAbiertos.length === 0) {
-            sideTray.style.display = "none";
-        }
-    }
-}
-
-function alternarColapsoBandejaCard(headerEl) {
-    const card = headerEl.closest(".ifc-tray-card");
-    if (!card) return;
-    const body = card.querySelector(".tray-card-body");
-    const toggleBtn = card.querySelector(".btn-tray-toggle");
-    if (!body) return;
-
-    const estaColapsado = (body.style.display === "none");
-    body.style.display = estaColapsado ? "block" : "none";
-    if (toggleBtn) toggleBtn.innerText = estaColapsado ? "▾" : "▸";
-}
-
-// ==============================================================================
-// GESTIÓN DE VISIBILIDAD Y FILTROS DINÁMICOS UNIVERSALES (VERSIÓN 2.6)
-// ==============================================================================
-function alternarPanelVisibilidadBIM() {
-    const card = document.getElementById("ifcVisibilityCard");
-    if (!card) return;
-
-    const estaVisible = (card.style.display === "block");
-    if (estaVisible) {
-        cerrarPanelVisibilidadBIM();
-    } else {
-        abrirHerramientaEnBandeja("ifcVisibilityCard");
-        renderizarTogglesCategoriasBIM();
-    }
-}
-
-function cerrarPanelVisibilidadBIM() {
-    cerrarHerramientaDeBandeja("ifcVisibilityCard");
-}
-
-function renderizarTogglesCategoriasBIM() {
-    const container = document.getElementById("ifcCategoryTogglesList");
-    if (!container) return;
-    container.innerHTML = "";
-
-    const keys = Object.keys(ifcCategoriesMap).sort((a, b) => {
-        return ifcCategoriesMap[b].meshes.length - ifcCategoriesMap[a].meshes.length;
-    });
-
-    if (keys.length === 0) {
-        container.innerHTML = `<small style="color: #64748b;">No hay categorías presentes en este modelo.</small>`;
-        return;
-    }
-
-    keys.forEach(key => {
-        const cat = ifcCategoriesMap[key];
-        if (!cat.meshes || cat.meshes.length === 0) return;
-
-        const row = document.createElement("div");
-        row.style.cssText = "display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.6); padding: 5px 8px; border-radius: 4px; font-size: 0.74rem;";
-        row.innerHTML = `
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 195px;" title="${cat.label}">
-                ${cat.label} <small style="color: #94a3b8;">(${cat.meshes.length})</small>
-            </span>
-            <button type="button" onclick="alternarCategoriaBIM('${key}')" id="btnCat_${key}" style="border: none; padding: 3px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: bold; cursor: pointer; flex-shrink: 0; ${cat.visible ? 'background: #0284c7; color: #fff;' : 'background: #334155; color: #94a3b8;'}">
-                ${cat.visible ? 'Visible' : 'Oculto'}
-            </button>
-        `;
-        container.appendChild(row);
-    });
-}
-
-function alternarCategoriaBIM(key) {
-    const cat = ifcCategoriesMap[key];
-    if (!cat) return;
-    cat.visible = !cat.visible;
-
-    cat.meshes.forEach(mesh => {
-        if (mesh) mesh.visible = cat.visible;
-    });
-
-    const btn = document.getElementById(`btnCat_${key}`);
-    if (btn) {
-        btn.innerText = cat.visible ? "Visible" : "Oculto";
-        btn.style.background = cat.visible ? "#0284c7" : "#334155";
-        btn.style.color = cat.visible ? "#fff" : "#94a3b8";
-    }
-}
-
-function ocultarElementoActual() {
-    if (lastClickedMesh) {
-        lastClickedMesh.visible = false;
-        const nombreElem = document.getElementById("visElemNombre");
-        if (nombreElem) nombreElem.innerText = "Elemento ocultado";
-        const btn = document.getElementById("btnVisOcultarSeleccionado");
-        if (btn) {
-            btn.disabled = true;
-            btn.style.cursor = "not-allowed";
-        }
-        cerrarCardPropiedadesIFC();
-    }
-}
-
-function restablecerVisibilidadIFC() {
-    ocultarMenuContextualIFC();
-    ifcMeshesList.forEach(mesh => {
-        if (mesh) mesh.visible = true;
-    });
-
-    Object.keys(ifcCategoriesMap).forEach(key => {
-        ifcCategoriesMap[key].visible = true;
-        const btn = document.getElementById(`btnCat_${key}`);
-        if (btn) {
-            btn.innerText = "Visible";
-            btn.style.background = "#0284c7";
-            btn.style.color = "#fff";
-        }
-    });
-
-    const nombreElem = document.getElementById("visElemNombre");
-    if (nombreElem) nombreElem.innerText = "Todos los elementos visibles";
-}
-
-// ==============================================================================
-// BOTONERA Y MENÚ DE HERRAMIENTAS
-// ==============================================================================
-function alternarMenuHerramientasIFC(event) {
-    if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-    }
-    const menu = document.getElementById("ifcToolsDropdownMenu");
-    if (!menu) return;
-    const estaVisible = (menu.style.display === "block");
-    menu.style.display = estaVisible ? "none" : "block";
-}
-
-function ocultarMenuHerramientasIFC() {
-    const menu = document.getElementById("ifcToolsDropdownMenu");
-    if (menu) menu.style.display = "none";
-}
-
-function mostrarGuiaContextual(textoInstruccion) {
-    const bar = document.getElementById("ifcContextGuideBar");
-    const textEl = document.getElementById("ifcGuideText");
-    if (bar && textEl) {
-        textEl.innerHTML = textoInstruccion;
-        bar.style.display = "flex";
-    }
-}
-
-function ocultarGuiaContextual() {
-    const bar = document.getElementById("ifcContextGuideBar");
-    if (bar) bar.style.display = "none";
-}
-
-function cancelarHerramientaActiva() {
-    if (isMeasureToolActive) {
-        desactivarModoMedicion();
-        return;
-    }
-    if (isWalkModeActive) {
-        desactivarModoCaminar();
-        return;
-    }
-    if (isPickSlabModeActive) {
-        desactivarSeleccionLosa();
-        ocultarGuiaContextual();
-        return;
-    }
-    if (isSectionToolActive) alternarPanelCorteIFC();
-    cerrarPanelNivelesIFC();
-    cerrarPanelVisibilidadBIM();
-    cerrarCardPropiedadesIFC();
-    ocultarGuiaContextual();
-}
-
-function ejecutarHerramientaIFC(herramienta) {
-    ocultarMenuHerramientasIFC();
-
-    if (herramienta === 'ISO') cambiarVistaIFC('ISO');
-    else if (herramienta === 'FRONTAL') cambiarVistaIFC('FRONTAL');
-    else if (herramienta === 'POSTERIOR') cambiarVistaIFC('POSTERIOR');
-    else if (herramienta === 'LATERAL_IZQ') cambiarVistaIFC('LATERAL_IZQ');
-    else if (herramienta === 'LATERAL_DER') cambiarVistaIFC('LATERAL_DER');
-    else if (herramienta === 'PLANTA') cambiarVistaIFC('PLANTA');
-    else if (herramienta === 'CORTE') alternarPanelCorteIFC();
-    else if (herramienta === 'MEDIR') alternarModoMedicionIFC();
-    else if (herramienta === 'NIVELES') alternarPanelNivelesIFC();
-    else if (herramienta === 'VISIBILIDAD') alternarPanelVisibilidadBIM();
-    else if (herramienta === 'CAMINAR') activarSeleccionLosaCaminar();
-    else if (herramienta === 'LINEAS') alternarAristasIFC();
-    else if (herramienta === 'REJILLA') alternarCuadriculaIFC();
-}
-
-// ==============================================================================
-// GESTIÓN DEL MENÚ CONTEXTUAL BIM (CLIC DERECHO)
-// ==============================================================================
-function desplegarMenuContextualIFC(event) {
-    const menu = document.getElementById("ifcContextMenu");
-    const container = document.getElementById("modalIfcContainer");
-    if (!menu || !container) return;
-
-    const rect = ifcRenderer.domElement.getBoundingClientRect();
-    mousePointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    mousePointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-    raycaster.setFromCamera(mousePointer, ifcCamera);
-    const mallasValidas = ifcMeshesList.filter(m => m.visible);
-    const intersects = raycaster.intersectObjects(mallasValidas, false);
-
-    const btnOcultar = document.getElementById("menuOcultarElemento");
-    if (intersects.length > 0) {
-        lastClickedMesh = intersects[0].object;
-        if (btnOcultar) btnOcultar.style.display = "flex";
-    } else {
-        lastClickedMesh = null;
-        if (btnOcultar) btnOcultar.style.display = "none";
-    }
-
-    const contRect = container.getBoundingClientRect();
-    let posX = event.clientX - contRect.left;
-    let posY = event.clientY - contRect.top;
-
-    if (posX + 200 > contRect.width) posX = contRect.width - 205;
-    if (posY + 160 > contRect.height) posY = contRect.height - 165;
-
-    menu.style.left = `${posX}px`;
-    menu.style.top = `${posY}px`;
-    menu.style.display = "flex";
-}
-
-function ocultarMenuContextualIFC() {
-    const menu = document.getElementById("ifcContextMenu");
-    if (menu) menu.style.display = "none";
-}
-
-function ocultarElementoSeleccionadoIFC() {
-    ocultarMenuContextualIFC();
-    if (lastClickedMesh) {
-        lastClickedMesh.visible = false;
-        cerrarCardPropiedadesIFC();
-    }
-}
-
-// ==============================================================================
-// BANDEJA Y DISPARADOR DE CAPTURAS 3D
-// ==============================================================================
-function agregarCapturaABandejaIFC() {
-    ocultarMenuContextualIFC();
-    ocultarMenuHerramientasIFC();
-    if (!ifcRenderer || !ifcScene || !ifcCamera) return;
-
-    ifcRenderer.render(ifcScene, ifcCamera);
-    const dataUrl = ifcRenderer.domElement.toDataURL("image/png");
-
-    capturasBandeja.push(dataUrl);
-    actualizarBotonBandejaCapturas();
-
-    const btnBandeja = document.getElementById("btnBandejaCapturas");
-    if (btnBandeja) {
-        btnBandeja.style.transform = "scale(1.15)";
-        setTimeout(() => { btnBandeja.style.transform = "scale(1)"; }, 200);
-    }
-
-    mostrarGuiaContextual(`📸 <strong>Captura guardada</strong> (${capturasBandeja.length} en bandeja). Haz clic en "Observación" para compilar el informe PDF.`);
-}
-
-function actualizarBotonBandejaCapturas() {
-    const btn = document.getElementById("btnBandejaCapturas");
-    const countSpan = document.getElementById("trayCounter");
-    if (!btn) return;
-
-    if (capturasBandeja.length > 0) {
-        btn.style.display = "flex";
-        if (countSpan) countSpan.innerText = capturasBandeja.length;
-    } else {
-        btn.style.display = "none";
-    }
-}
-
-function abrirModalCapturasConsolidadas() {
-    if (capturasBandeja.length === 0) return;
-
-    const modal = document.getElementById("capturaConsolidadaModal");
-    const countLabel = document.getElementById("capturasCountLabel");
-    const checkSubsanacion = document.getElementById("checkSubsanacionGroup");
-
-    if (countLabel) countLabel.innerText = capturasBandeja.length;
-
-    if (checkSubsanacion && currentUser) {
-        const esMod = currentUser.cargo.includes("MODELADOR") || currentUser.cargo.includes("SUPER_ADMIN");
-        checkSubsanacion.style.display = esMod ? "block" : "none";
-    }
-
-    renderizarMiniaturasBandeja();
-
-    if (modal) {
-        modal.style.setProperty("display", "flex", "important");
-        modal.classList.remove("modal-hidden");
-        modal.classList.add("modal-overlay");
-    }
-}
-
-function renderizarMiniaturasBandeja() {
-    const container = document.getElementById("galeriaThumbsContainer");
-    const countLabel = document.getElementById("capturasCountLabel");
-    if (!container) return;
-
-    container.innerHTML = "";
-    if (countLabel) countLabel.innerText = capturasBandeja.length;
-
-    capturasBandeja.forEach((dataUrl, idx) => {
-        const item = document.createElement("div");
-        item.className = "captura-thumb-item";
-        item.innerHTML = `
-            <img src="${dataUrl}" alt="Captura ${idx + 1}">
-            <button type="button" class="btn-delete-thumb" onclick="eliminarCapturaDeBandeja(${idx})">✕</button>
-        `;
-        container.appendChild(item);
-    });
-}
-
-function eliminarCapturaDeBandeja(index) {
-    capturasBandeja.splice(index, 1);
-    actualizarBotonBandejaCapturas();
-    renderizarMiniaturasBandeja();
-
-    if (capturasBandeja.length === 0) {
-        cerrarModalCapturasConsolidadas();
-    }
-}
-
-function cerrarModalCapturasConsolidadas() {
-    const modal = document.getElementById("capturaConsolidadaModal");
-    if (modal) {
-        modal.style.display = "none";
-        modal.classList.remove("modal-overlay");
-        modal.classList.add("modal-hidden");
-    }
-}
-
-async function guardarCapturasEnPCLocal() {
-    if (capturasBandeja.length === 0) return;
-
-    for (let i = 0; i < capturasBandeja.length; i++) {
-        const dataUrl = capturasBandeja[i];
-        const numSec = (i + 1 < 10) ? `0${i + 1}` : `${i + 1}`;
-        const defaultName = `Captura_${activeProjectCode || 'BIM'}_${numSec}.png`;
-
-        const blob = await (await fetch(dataUrl)).blob();
-
-        if (window.showSaveFilePicker) {
-            try {
-                const handle = await window.showSaveFilePicker({
-                    suggestedName: defaultName,
-                    types: [{
-                        description: 'Imagen PNG',
-                        accept: { 'image/png': ['.png'] },
-                    }],
-                });
-                const writable = await handle.createWritable();
-                await writable.write(blob);
-                await writable.close();
-            } catch (err) {
-                if (err.name !== 'AbortError') descargarBlobTradicional(blob, defaultName);
-            }
-        } else {
-            descargarBlobTradicional(blob, defaultName);
-        }
-    }
-}
-
-function descargarBlobTradicional(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-async function handleEnviarCapturasAlCDE(e) {
-    e.preventDefault();
-    if (capturasBandeja.length === 0) return;
-
-    const asunto = document.getElementById("capturaAsuntoInput").value.trim();
-    const detalle = document.getElementById("capturaDetalleInput").value.trim();
-    const esSubsanacion = document.getElementById("checkEsSubsanacion")?.checked || false;
-    const btnSubmit = document.getElementById("btnEnviarCapturasCDE");
-
-    if (!asunto || !detalle) {
-        alert("⚠️ Por favor ingrese asunto y detalle de la observación.");
-        return;
-    }
-
-    btnSubmit.disabled = true;
-    btnSubmit.innerText = "Compilando Informe PDF ISO 19650...";
-
-    try {
-        const pdfReporteBase64 = await compilarInformePDFCapturas(asunto, detalle, capturasBandeja);
-
-        const payload = {
-            accion: "REGISTRAR_OBSERVACION_CAPTURAS",
-            proyecto_id: activeProjectId,
-            codigo_proyecto: activeProjectCode,
-            rol_usuario: currentUser.cargo,
-            asunto: asunto,
-            detalle: detalle,
-            capturas_count: capturasBandeja.length,
-            es_subsanacion: esSubsanacion,
-            pdf_reporte_base64: pdfReporteBase64
-        };
-
-        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-
-        if (data.status === "success") {
-            alert("✅ ¡Informe de observación técnica en PDF compilado y publicado con éxito en el CDE!");
-            capturasBandeja.length = 0;
-            actualizarBotonBandejaCapturas();
-            cerrarModalCapturasConsolidadas();
-            evaluarNotasTecnicasActivas();
-            cargarTimelineActividad();
-            loadFiles();
-        } else {
-            alert("⚠️ " + data.message);
-        }
-    } catch (err) {
-        alert("Error de comunicación: " + err.message);
-    } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerText = "🚀 Publicar en CDE";
-    }
-}
-
-async function compilarInformePDFCapturas(asunto, detalle, capturasArray) {
-    if (!window.PDFLib) {
-        await new Promise(resolve => {
-            const script = document.createElement("script");
-            script.src = "https://unpkg.com/pdf-lib/dist/pdf-lib.min.js";
-            script.onload = resolve;
-            document.head.appendChild(script);
-        });
-    }
-
-    const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
-    const pdfDoc = await PDFDocument.create();
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-
-    const page = pdfDoc.addPage([612, 792]);
-    const { width, height } = page.getSize();
-
-    page.drawText("InnovArqZ SOLUCIONES INTEGRALES S.A.S.", { x: 50, y: height - 50, size: 14, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
-    page.drawText("INFORME DE OBSERVACIONES Y EVIDENCIAS BIM 3D (ISO 19650)", { x: 50, y: height - 68, size: 9, font: fontBold, color: rgb(0.85, 0.47, 0.02) });
-
-    page.drawLine({ start: { x: 50, y: height - 76 }, end: { x: width - 50, y: height - 76 }, thickness: 1.5, color: rgb(0.85, 0.47, 0.02) });
-
-    page.drawText(`Proyecto: ${activeProjectCode || 'PRY-GENERAL'}`, { x: 50, y: height - 95, size: 8.5, font: fontBold });
-    page.drawText(`Emitido por: ${currentUser.nombre_completo} (${currentUser.cargo})`, { x: 50, y: height - 108, size: 8.5, font: fontRegular });
-    page.drawText(`Fecha: ${new Date().toLocaleString()}`, { x: 50, y: height - 121, size: 8.5, font: fontRegular });
-
-    page.drawText("ASUNTO:", { x: 50, y: height - 142, size: 9, font: fontBold });
-    page.drawText(asunto, { x: 105, y: height - 142, size: 9, font: fontRegular });
-
-    page.drawText("DESCRIPCIÓN TÉCNICA:", { x: 50, y: height - 160, size: 9, font: fontBold });
-    page.drawText(detalle, { x: 50, y: height - 175, size: 8.5, font: fontRegular, maxWidth: 512, lineHeight: 12 });
-
-    let imgY = height - 250;
-    for (let i = 0; i < Math.min(capturasArray.length, 4); i++) {
-        const imgBytes = UtilitiesBase64ToUint8(capturasArray[i].split(',')[1]);
-        const embeddedImg = await pdfDoc.embedPng(imgBytes);
-
-        const imgWidth = 240;
-        const imgHeight = 145;
-        const posX = (i % 2 === 0) ? 50 : 310;
-        if (i === 2) imgY -= 170;
-
-        page.drawImage(embeddedImg, { x: posX, y: imgY - imgHeight, width: imgWidth, height: imgHeight });
-        page.drawText(`Evidencia 3D #${i + 1}`, { x: posX, y: imgY - imgHeight - 12, size: 8, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
-    }
-
-    return await pdfDoc.saveAsBase64({ dataUri: false });
-}
-
-function UtilitiesBase64ToUint8(base64) {
-    const binary = atob(base64);
-    const len = binary.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
-}
-
-// ==============================================================================
-// GESTIÓN PARAMÉTRICA DE NIVELES BIM
-// ==============================================================================
-function extraerNivelesDelModeloIFC() {
-    ifcBuildingStoreys = [];
-    if (!ifcApiInstance || currentLoadedModelID === null) return;
-
-    const listaNivelesRaw = [];
-
-    try {
-        const TYPE_BUILDING_STOREY = (window.WebIFC && window.WebIFC.IFCBUILDINGSTOREY) 
-            ? window.WebIFC.IFCBUILDINGSTOREY 
-            : 3124254112;
-
-        const storeyIDs = ifcApiInstance.GetLineIDsWithType(currentLoadedModelID, TYPE_BUILDING_STOREY);
-        
-        for (let i = 0; i < storeyIDs.size(); i++) {
-            const id = storeyIDs.get(i);
-            const storey = ifcApiInstance.GetLine(currentLoadedModelID, id);
-            
-            let nombre = `Nivel ${i + 1}`;
-            if (storey.Name && storey.Name.value !== undefined) {
-                nombre = String(storey.Name.value);
-            } else if (storey.LongName && storey.LongName.value !== undefined) {
-                nombre = String(storey.LongName.value);
-            }
-
-            let elevacionNativa = 0;
-            if (storey.Elevation && storey.Elevation.value !== undefined) {
-                elevacionNativa = parseFloat(storey.Elevation.value);
-            }
-
-            listaNivelesRaw.push({
-                id: id,
-                nombre: nombre,
-                cotaNativa: elevacionNativa
-            });
-        }
-    } catch (e) {
-        console.warn("Consulta de IfcBuildingStorey falló:", e);
-    }
-
-    if (listaNivelesRaw.length > 0) {
-        listaNivelesRaw.sort((a, b) => a.cotaNativa - b.cotaNativa);
-
-        let factorEscala = 1.0;
-        const cotaMaximaAbsoluta = Math.max(...listaNivelesRaw.map(n => Math.abs(n.cotaNativa)));
-        if (cotaMaximaAbsoluta > 100.0) {
-            factorEscala = 0.001;
-        }
-
-        ifcBuildingStoreys = listaNivelesRaw.map(lvl => {
-            const cotaMetros = lvl.cotaNativa * factorEscala;
-            return {
-                id: lvl.id,
-                nombre: lvl.nombre,
-                cotaNativa: cotaMetros,
-                cotaEscena: cotaMetros
-            };
-        });
-    } else {
-        const totalAltura = ifcModelBounds.size.y || 10;
-        const pisosEstimados = Math.max(1, Math.round(totalAltura / 2.80));
-        const pasoPiso = totalAltura / pisosEstimados;
-
-        for (let p = 0; p < pisosEstimados; p++) {
-            ifcBuildingStoreys.push({
-                id: p,
-                nombre: (p === 0) ? "1. Piso" : `Piso ${p + 1}`,
-                cotaNativa: p * pasoPiso,
-                cotaEscena: p * pasoPiso
-            });
-        }
-    }
-
-    renderizarListaNivelesIFC();
-}
-
-function renderizarListaNivelesIFC() {
-    const listCont = document.getElementById("ifcLevelsList");
-    if (!listCont) return;
-
-    if (ifcBuildingStoreys.length === 0) {
-        listCont.innerHTML = `<small style="color:#94a3b8;">No se detectaron niveles definidos en el IFC.</small>`;
-        return;
-    }
-
-    let html = "";
-    ifcBuildingStoreys.forEach((lvl) => {
-        const cotaDisplay = (lvl.cotaNativa >= 0) ? `+${lvl.cotaNativa.toFixed(2)}` : `${lvl.cotaNativa.toFixed(2)}`;
-        html += `
-            <div class="ifc-level-item">
-                <div>
-                    <strong>${lvl.nombre}</strong><br>
-                    <small style="color: #38bdf8;">Cota IFC: ${cotaDisplay} m</small>
-                </div>
-                <div class="ifc-level-actions">
-                    <button type="button" class="btn-level-act" style="background: #0284c7; color:#fff;" onclick="cortarEnNivel(${lvl.cotaEscena})" title="Cortar sección en este piso">✂️ Cortar</button>
-                    <button type="button" class="btn-level-act" style="background: #10b981; color:#fff;" onclick="caminarEnNivel(${lvl.cotaEscena})" title="Entrar a caminar en este piso">🚶 Entrar</button>
-                </div>
-            </div>
-        `;
-    });
-    listCont.innerHTML = html;
-}
-
-function alternarPanelNivelesIFC() {
-    const card = document.getElementById("ifcLevelsCard");
-    if (!card) return;
-
-    const visible = (card.style.display === "block");
-    if (visible) {
-        cerrarPanelNivelesIFC();
-    } else {
-        abrirHerramientaEnBandeja("ifcLevelsCard");
-    }
-}
-
-function cerrarPanelNivelesIFC() {
-    cerrarHerramientaDeBandeja("ifcLevelsCard");
-}
-
-function cortarEnNivel(cotaLosaEscena) {
-    if (!ifcClippingPlane) return;
-
-    isSectionToolActive = true;
-    abrirHerramientaEnBandeja("ifcSectionToolPanel");
-
-    const radios = document.getElementsByName("clipAxis");
-    radios.forEach(r => { if (r.value === 'Y') r.checked = true; });
-    ifcClipAxis = 'Y';
-    ifcClipInverted = false;
-    
-    ifcClippingPlane.normal.set(0, -1, 0);
-    const cotaCorte = cotaLosaEscena + 1.20;
-    ifcClippingPlane.constant = cotaCorte;
-
-    const min = ifcModelBounds.minY || -5;
-    const max = ifcModelBounds.maxY || 25;
-    const pct = Math.min(100, Math.max(0, ((cotaCorte - min) / (max - min)) * 100));
-    const slider = document.getElementById("clipSlider");
-    if (slider) slider.value = pct;
-
-    mostrarGuiaContextual("✂️ <strong>Corte de Sección Activo:</strong> Ajuste el nivel o eje en el panel lateral.");
-}
-
-// ==============================================================================
-// RECORRIDO EN PRIMERA PERSONA CON MEMORIA DE POSICIÓN (V2.6)
-// ==============================================================================
-function caminarEnNivel(cotaLosaEscena) {
-    cerrarPanelNivelesIFC();
-    desactivarSeleccionLosa();
-
-    const losasNivel = ifcMeshesList.filter(mesh => {
-        if (!mesh.visible || mesh.userData.esPuerta) return false;
-        mesh.updateWorldMatrix(true, false);
-        const boxMesh = new THREE.Box3().setFromObject(mesh);
-        return Math.abs(boxMesh.max.y - cotaLosaEscena) < 0.8;
-    });
-
-    let posX = 0;
-    let posZ = 0.5;
-
-    if (losasNivel.length > 0) {
-        const boxPlanta = new THREE.Box3();
-        losasNivel.forEach(m => boxPlanta.expandByObject(m));
-        const centroPlanta = boxPlanta.getCenter(new THREE.Vector3());
-        posX = centroPlanta.x;
-        posZ = centroPlanta.z;
-    } else if (ifcModelBounds && ifcModelBounds.center) {
-        posX = ifcModelBounds.center.x;
-        posZ = ifcModelBounds.center.z;
-    }
-
-    iniciarModoCaminarEnCoordenadas(posX, cotaLosaEscena, posZ);
-}
-
-function activarSeleccionLosaCaminar() {
-    desactivarModoMedicion();
-    cerrarCardPropiedadesIFC();
-    cerrarPanelNivelesIFC();
-    ocultarMenuHerramientasIFC();
-    ocultarMenuContextualIFC();
-
-    walkLastKnownPosition = null;
-    wasWalkingBeforeMeasure = false;
-
-    isPickSlabModeActive = !isPickSlabModeActive;
-    const container = document.getElementById("modalIfcContainer");
-
-    if (isPickSlabModeActive) {
-        if (container) container.style.cursor = "pointer";
-        mostrarGuiaContextual("🎯 <strong>Toca o haz clic sobre la losa resaltada</strong> para pararte...");
-        resaltarLosasTransitables(true);
-    } else {
-        desactivarModoCaminar();
-    }
-}
-
-function resaltarLosasTransitables(activar) {
-    if (activar) {
-        highlightedSlabs.length = 0;
-        ifcMeshesList.forEach(mesh => {
-            if (!mesh.visible || mesh.userData.esPuerta) return;
-            
-            // FILTRADO SEMÁNTICO ESTRICTO: Únicamente IFCSLAB, excluyendo vigas, cubiertas y acabados
-            const cat = mesh.userData.categoriaBIM || "";
-            const esLosaTransitable = (cat === "SLAB" || mesh.userData.esLosa) && cat !== "ROOF" && cat !== "BEAM" && cat !== "COVERING" && cat !== "MEMBER";
-
-            if (esLosaTransitable) {
-                highlightedSlabs.push({ mesh: mesh, matOriginal: mesh.material });
-                mesh.material = new THREE.MeshStandardMaterial({
-                    color: 0x10b981,
-                    roughness: 0.3,
-                    metalness: 0.1,
-                    transparent: true,
-                    opacity: 0.65,
-                    side: THREE.DoubleSide,
-                    clippingPlanes: [ifcClippingPlane]
-                });
-            }
-        });
-    } else {
-        highlightedSlabs.forEach(item => {
-            if (item.mesh && item.matOriginal) {
-                item.mesh.material = item.matOriginal;
-            }
-        });
-        highlightedSlabs.length = 0;
-    }
-}
-
-function desactivarSeleccionLosa() {
-    isPickSlabModeActive = false;
-    resaltarLosasTransitables(false);
-}
-
-function iniciarModoCaminarEnCoordenadas(x, yLosa, z) {
-    isWalkModeActive = true;
-    isPickSlabModeActive = false;
-    resaltarLosasTransitables(false);
-
-    const touchDpad = document.getElementById("walkTouchContainer");
-    const container = document.getElementById("modalIfcContainer");
-    const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 992);
-
-    if (ifcCamera && ifcControls) {
-        const direccionPrevia = new THREE.Vector3();
-        ifcCamera.getWorldDirection(direccionPrevia);
-        walkYaw = Math.atan2(-direccionPrevia.x, -direccionPrevia.z);
-        walkPitch = 0;
-    } else {
-        walkYaw = Math.PI;
-        walkPitch = 0;
-    }
-
-    if (ifcControls) {
-        ifcControls.enabled = false;
-        ifcControls.enableZoom = false;
-    }
-
-    walkFixedY = yLosa + 1.65;
-    ifcCamera.position.set(x, walkFixedY, z);
-    aplicarRotacionCaminar();
-
-    walkLastKnownPosition = ifcCamera.position.clone();
-
-    if (container) container.style.cursor = "move";
-
-    if (esDispositivoTactil) {
-        if (touchDpad) touchDpad.style.display = "flex";
-        mostrarGuiaContextual("🚶 <strong>Caminata Activa:</strong> Usa el mando táctil para moverte y arrastra para mirar");
-    } else {
-        mostrarGuiaContextual("🚶 <strong>Modo Caminar:</strong> Usa <strong>W, A, S, D</strong> para moverte y arrastra el ratón para mirar");
-    }
-
-    configurarEscuchadoresVisorDiferidos();
-}
-
-function desactivarModoCaminar() {
-    if (!wasWalkingBeforeMeasure) {
-        walkLastKnownPosition = null;
-    }
-
-    isWalkModeActive = false;
-    isPickSlabModeActive = false;
-    resaltarLosasTransitables(false);
-    walkMovement.forward = false;
-    walkMovement.backward = false;
-    walkMovement.left = false;
-    walkMovement.right = false;
-    walkIsDraggingLook = false;
-
-    const touchDpad = document.getElementById("walkTouchContainer");
-    const container = document.getElementById("modalIfcContainer");
-
-    if (touchDpad) touchDpad.style.display = "none";
-    if (container) container.style.cursor = "default";
-    ocultarGuiaContextual();
-
-    if (ifcControls) {
-        ifcControls.enabled = true;
-        ifcControls.enableZoom = true;
-        const forward = new THREE.Vector3(0, 0, -1).applyEuler(ifcCamera.rotation);
-        ifcControls.target.copy(ifcCamera.position).add(forward.multiplyScalar(5));
-        ifcControls.update();
-    }
-}
-
-function aplicarRotacionCaminar() {
-    if (!ifcCamera) return;
-    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-    euler.x = walkPitch;
-    euler.y = walkYaw;
-    ifcCamera.quaternion.setFromEuler(euler);
-}
-
-function actualizarFisicaCaminar(delta) {
-    if (!isWalkModeActive || !ifcCamera) return;
-
-    const moveVector = new THREE.Vector3();
-    const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), walkYaw);
-    const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), walkYaw);
-
-    if (walkMovement.forward) moveVector.add(forward);
-    if (walkMovement.backward) moveVector.sub(forward);
-    if (walkMovement.left) moveVector.sub(right);
-    if (walkMovement.right) moveVector.add(right);
-
-    if (moveVector.lengthSq() > 0) {
-        moveVector.normalize();
-        const pasoDistancia = walkSpeed * delta;
-        
-        ifcCamera.position.x += moveVector.x * pasoDistancia;
-        ifcCamera.position.z += moveVector.z * pasoDistancia;
-
-        walkLastKnownPosition = ifcCamera.position.clone();
-    }
-
-    ifcCamera.position.y = walkFixedY;
-}
-
-function configurarEscuchadoresVisorDiferidos() {
-    if (walkListenersConfigured) return;
-    setupWalkKeyboardListeners();
-    setupWalkTouchListeners();
-    walkListenersConfigured = true;
-}
-
-function setupWalkKeyboardListeners() {
-    window.addEventListener('keydown', (e) => {
-        if (!isWalkModeActive || isPickSlabModeActive) return;
-        const key = e.key.toLowerCase();
-        if (key === 'w' || key === 'arrowup') walkMovement.forward = true;
-        if (key === 's' || key === 'arrowdown') walkMovement.backward = true;
-        if (key === 'a' || key === 'arrowleft') walkMovement.left = true;
-        if (key === 'd' || key === 'arrowright') walkMovement.right = true;
-    });
-
-    window.addEventListener('keyup', (e) => {
-        if (!isWalkModeActive || isPickSlabModeActive) return;
-        const key = e.key.toLowerCase();
-        if (key === 'w' || key === 'arrowup') walkMovement.forward = false;
-        if (key === 's' || key === 'arrowdown') walkMovement.backward = false;
-        if (key === 'a' || key === 'arrowleft') walkMovement.left = false;
-        if (key === 'd' || key === 'arrowright') walkMovement.right = false;
-    });
-}
-
-function setupWalkTouchListeners() {
-    const bindBtn = (id, direction) => {
-        const btn = document.getElementById(id);
-        if (!btn) return;
-
-        const start = (e) => {
-            if (e.cancelable) e.preventDefault();
-            e.stopPropagation();
-            walkMovement[direction] = true;
-        };
-
-        const stop = (e) => {
-            e.stopPropagation();
-            walkMovement[direction] = false;
-        };
-
-        btn.addEventListener('pointerdown', start, { passive: false });
-        btn.addEventListener('pointerup', stop, { passive: false });
-        btn.addEventListener('pointercancel', stop, { passive: false });
-
-        btn.addEventListener('touchstart', start, { passive: false });
-        btn.addEventListener('touchend', stop, { passive: false });
-        btn.addEventListener('touchcancel', stop, { passive: false });
-
-        btn.addEventListener('mousedown', start);
-        btn.addEventListener('mouseup', stop);
-    };
-
-    bindBtn('btnWalkForward', 'forward');
-    bindBtn('btnWalkBackward', 'backward');
-    bindBtn('btnWalkLeft', 'left');
-    bindBtn('btnWalkRight', 'right');
-
-    window.addEventListener('pointerup', () => {
-        walkMovement.forward = false;
-        walkMovement.backward = false;
-        walkMovement.left = false;
-        walkMovement.right = false;
-    });
-    window.addEventListener('touchend', () => {
-        walkMovement.forward = false;
-        walkMovement.backward = false;
-        walkMovement.left = false;
-        walkMovement.right = false;
-    });
-    window.addEventListener('mouseup', () => {
-        walkMovement.forward = false;
-        walkMovement.backward = false;
-        walkMovement.left = false;
-        walkMovement.right = false;
-    });
-}
-
-// ==============================================================================
-// VISTAS ORTOGONALES Y 3D
-// ==============================================================================
-function ajustarVistaModeloIFC() {
-    if (!ifcCamera || !ifcControls) return;
-    walkLastKnownPosition = null;
-    wasWalkingBeforeMeasure = false;
-    desactivarModoCaminar();
-    if (isMeasureToolActive) desactivarModoMedicion();
-    cerrarPanelNivelesIFC();
-    ocultarMenuHerramientasIFC();
-    ocultarMenuContextualIFC();
-    const d = ifcModelBounds.maxDim || 25;
-    const cy = ifcModelBounds.center.y;
-    ifcCamera.position.set(d * 1.3, cy + (d * 0.8), d * 1.3);
-    ifcControls.target.copy(ifcModelBounds.center);
-    ifcControls.update();
-}
-
-function cambiarVistaIFC(tipo) {
-    if (!ifcCamera || !ifcControls) return;
-    walkLastKnownPosition = null;
-    wasWalkingBeforeMeasure = false;
-    desactivarModoCaminar();
-    if (isMeasureToolActive) desactivarModoMedicion();
-    cerrarPanelNivelesIFC();
-    ocultarMenuHerramientasIFC();
-    ocultarMenuContextualIFC();
-    const d = ifcModelBounds.maxDim || 25;
-    const cy = ifcModelBounds.center.y;
-
-    if (tipo === 'ISO') {
-        ifcCamera.position.set(d * 1.3, cy + (d * 0.8), d * 1.3);
-    } else if (tipo === 'FRONTAL') {
-        ifcCamera.position.set(0, cy, d * 1.8);
-    } else if (tipo === 'POSTERIOR') {
-        ifcCamera.position.set(0, cy, -d * 1.8);
-    } else if (tipo === 'LATERAL_IZQ') {
-        ifcCamera.position.set(-d * 1.8, cy, 0);
-    } else if (tipo === 'LATERAL_DER') {
-        ifcCamera.position.set(d * 1.8, cy, 0);
-    } else if (tipo === 'PLANTA') {
-        ifcCamera.position.set(0, cy + (d * 2.2), 0.001);
-    } else if (tipo === 'INFERIOR') {
-        ifcCamera.position.set(0, cy - (d * 2.2), 0.001);
-    }
-
-    ifcControls.target.copy(ifcModelBounds.center);
-    ifcControls.update();
-}
-
-function alternarCuadriculaIFC() {
-    if (ifcGridHelper) ifcGridHelper.visible = !ifcGridHelper.visible;
-}
-
-function alternarAristasIFC() {
-    ifcEdgesVisible = !ifcEdgesVisible;
-    ifcEdgesList.forEach(line => {
-        if (line) line.visible = ifcEdgesVisible;
-    });
-}
-
-// ==============================================================================
-// HERRAMIENTA DE MEDICIÓN 3D PUNTO A PUNTO (UNIVERSAL V2.6)
-// ==============================================================================
-function alternarModoMedicionIFC() {
-    isMeasureToolActive = !isMeasureToolActive;
-    const container = document.getElementById("modalIfcContainer");
-
-    if (isMeasureToolActive) {
-        wasWalkingBeforeMeasure = isWalkModeActive;
-        walkMovement.forward = false;
-        walkMovement.backward = false;
-        walkMovement.left = false;
-        walkMovement.right = false;
-        walkIsDraggingLook = false;
-
-        cerrarCardPropiedadesIFC();
-        abrirHerramientaEnBandeja("ifcMeasureCard");
-        if (container) container.style.cursor = "crosshair";
-        limpiarMedicionIFC();
-        mostrarGuiaContextual("📏 <strong>Medición 3D:</strong> Haz clic en el primer punto (A)...");
-    } else {
-        desactivarModoMedicion();
-    }
-}
-
-function desactivarModoMedicion() {
-    isMeasureToolActive = false;
-    const container = document.getElementById("modalIfcContainer");
-    const touchDpad = document.getElementById("walkTouchContainer");
-
-    cerrarHerramientaDeBandeja("ifcMeasureCard");
-    limpiarMedicionIFC();
-
-    // RETORNO INTELIGENTE: Si provino de caminata, restaura inmediatamente la guía y el control táctil sin mover la cámara
-    if (wasWalkingBeforeMeasure && isWalkModeActive) {
-        if (container) container.style.cursor = "move";
-        const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 992);
-        if (esDispositivoTactil && touchDpad) {
-            touchDpad.style.display = "flex";
-            mostrarGuiaContextual("🚶 <strong>Caminata Activa:</strong> Usa el mando táctil para moverte y arrastra para mirar");
-        } else {
-            mostrarGuiaContextual("🚶 <strong>Modo Caminar:</strong> Usa <strong>W, A, S, D</strong> para moverte y arrastra el ratón para mirar");
-        }
-    } else {
-        if (container && !isWalkModeActive) container.style.cursor = "default";
-        ocultarGuiaContextual();
-    }
-
-    wasWalkingBeforeMeasure = false;
-}
-
-function limpiarMedicionIFC() {
-    measurePoints = [];
-    measureVisualObjects.forEach(obj => {
-        if (ifcScene) ifcScene.remove(obj);
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) obj.material.dispose();
-    });
-    measureVisualObjects.length = 0;
-
-    const status = document.getElementById("ifcMeasureStatus");
-    const dataDiv = document.getElementById("ifcMeasureData");
-    if (status) {
-        status.innerText = "Toca o haz clic en el Punto A...";
-        status.style.color = "#fbbf24";
-    }
-    if (dataDiv) dataDiv.style.display = "none";
-}
-
-function procesarClickMedicion(intersectPoint) {
-    if (measurePoints.length >= 2) {
-        limpiarMedicionIFC();
-    }
-
-    measurePoints.push(intersectPoint.clone());
-
-    const esPuntoA = (measurePoints.length === 1);
-    const colorEsfera = esPuntoA ? 0x38bdf8 : 0x10b981;
-
-    const sphereGeo = new THREE.SphereGeometry(0.18, 16, 16);
-    const sphereMat = new THREE.MeshBasicMaterial({ 
-        color: colorEsfera, 
-        depthTest: false,
-        depthWrite: false 
-    });
-    const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
-    sphereMesh.renderOrder = 9999;
-    sphereMesh.position.copy(intersectPoint);
-    ifcScene.add(sphereMesh);
-    measureVisualObjects.push(sphereMesh);
-
-    const status = document.getElementById("ifcMeasureStatus");
-    const dataDiv = document.getElementById("ifcMeasureData");
-
-    if (esPuntoA) {
-        if (status) {
-            status.innerText = "📍 Punto A fijado. Toca el Punto B...";
-            status.style.color = "#38bdf8";
-        }
-        mostrarGuiaContextual("📍 <strong>Punto A fijado:</strong> Haz clic en el segundo punto (B)...");
-    } else {
-        const p1 = measurePoints[0];
-        const p2 = measurePoints[1];
-
-        const lineGeo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-        const lineMat = new THREE.LineBasicMaterial({ 
-            color: 0x10b981, 
-            depthTest: false,
-            depthWrite: false 
-        });
-        const lineObj = new THREE.Line(lineGeo, lineMat);
-        lineObj.renderOrder = 9998;
-        ifcScene.add(lineObj);
-        measureVisualObjects.push(lineObj);
-
-        const distReal = p1.distanceTo(p2);
-        const distY = Math.abs(p2.y - p1.y);
-        const distXZ = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.z - p1.z, 2));
-
-        if (status) {
-            status.innerText = "✅ Medición completada:";
-            status.style.color = "#10b981";
-        }
-        if (dataDiv) {
-            dataDiv.style.setProperty("display", "block", "important");
-            const elReal = document.getElementById("measureDistReal");
-            const elY = document.getElementById("measureDistY");
-            const elXZ = document.getElementById("measureDistXZ");
-            if (elReal) elReal.innerText = `${distReal.toFixed(2)} m`;
-            if (elY) elY.innerText = `${distY.toFixed(2)} m`;
-            if (elXZ) elXZ.innerText = `${distXZ.toFixed(2)} m`;
-        }
-        mostrarGuiaContextual(`✅ <strong>Distancia Real:</strong> ${distReal.toFixed(2)} m | ΔY: ${distY.toFixed(2)} m`);
-    }
-}
-
-// ==============================================================================
-// HERRAMIENTA DE SECCIÓN Y CORTES 3D DINÁMICOS (CLIPPING LIMPIO)
-// ==============================================================================
-function alternarPanelCorteIFC() {
-    const card = document.getElementById("ifcSectionToolPanel");
-    if (!card) return;
-
-    isSectionToolActive = !isSectionToolActive;
-    if (isSectionToolActive) {
-        abrirHerramientaEnBandeja("ifcSectionToolPanel");
-        configurarPlanoCorte();
-        mostrarGuiaContextual("✂️ <strong>Caja de Sección:</strong> Mueva la barra lateral para ajustar la cota de corte");
-    } else {
-        cerrarHerramientaDeBandeja("ifcSectionToolPanel");
-        if (ifcClippingPlane) ifcClippingPlane.constant = 5000;
-        ocultarGuiaContextual();
-    }
-}
-
-function configurarPlanoCorte() {
-    if (!ifcClippingPlane) return;
-    const radios = document.getElementsByName("clipAxis");
-    radios.forEach(r => { if (r.checked) ifcClipAxis = r.value; });
-
-    let normal = new THREE.Vector3(0, -1, 0);
-    if (ifcClipAxis === 'X') normal.set(-1, 0, 0);
-    else if (ifcClipAxis === 'Z') normal.set(0, 0, -1);
-
-    if (ifcClipInverted) normal.negate();
-    ifcClippingPlane.normal.copy(normal);
-
-    const slider = document.getElementById("clipSlider");
-    if (slider) actualizarPosicionCorte(slider.value);
-}
-
-function actualizarPosicionCorte(valPercent) {
-    if (!ifcClippingPlane) return;
-    const pct = parseFloat(valPercent) / 100;
-    let min = 0, max = 0;
-
-    if (ifcClipAxis === 'Y') {
-        min = ifcModelBounds.minY || -5;
-        max = ifcModelBounds.maxY || 25;
-    } else if (ifcClipAxis === 'X') {
-        min = -ifcModelBounds.size.x / 2;
-        max = ifcModelBounds.size.x / 2;
-    } else if (ifcClipAxis === 'Z') {
-        min = -ifcModelBounds.size.z / 2;
-        max = ifcModelBounds.size.z / 2;
-    }
-
-    const currentPos = min + (max - min) * pct;
-    ifcClippingPlane.constant = ifcClipInverted ? -currentPos : currentPos;
-}
-
-function invertirPlanoCorte() {
-    ifcClipInverted = !ifcClipInverted;
-    configurarPlanoCorte();
-}
-
-// ==============================================================================
-// INSPECCIÓN DE PROPIEDADES BIM Y DISPATCHER DE CLICS / TOQUES (V2.6)
-// ==============================================================================
-function onIfcModelClick(event) {
-    if (!ifcRenderer || !ifcCamera) return;
-
-    const rect = ifcRenderer.domElement.getBoundingClientRect();
-    mousePointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    mousePointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-    raycaster.setFromCamera(mousePointer, ifcCamera);
-    
-    const mallasValidas = ifcMeshesList.filter(m => m.visible);
-    const intersects = raycaster.intersectObjects(mallasValidas, false);
-
-    if (intersects.length > 0) {
-        let hit = null;
-
-        // FILTRO ESTRICTO DE CORTE: En X, Y y Z, descartar caras invisibles del semiespacio cortado
-        for (let i = 0; i < intersects.length; i++) {
-            const p = intersects[i].point;
-            if (ifcClippingPlane && isSectionToolActive) {
-                if (ifcClippingPlane.distanceToPoint(p) < 0) {
-                    continue; // Cara cortada, ignorar
-                }
-            }
-            hit = intersects[i];
-            break;
-        }
-
-        // Si no hay superficie visible sólida detrás del plano de corte, no registrar impacto
-        if (!hit) return;
-
-        if (isPickSlabModeActive) {
-            iniciarModoCaminarEnCoordenadas(hit.point.x, hit.point.y, hit.point.z);
+        if (eDestino === "04_ARCHIVED" || nom.includes("_OLD_") || nom.includes("_RETIRED_")) {
+            countArchived++;
             return;
         }
 
-        if (isMeasureToolActive) {
-            procesarClickMedicion(hit.point);
-            return;
+        if (
+            nom.startsWith("ACTA_DECISION_CLIENTE") ||
+            nom.startsWith("NOTA_TECNICA_") ||
+            nom.startsWith("CARGA DE ENTREGABLE") ||
+            nom.startsWith("PROMOCIÓN_") ||
+            nom.startsWith("CARGA_LOTE_ENTREGABLES") ||
+            nom.startsWith("EXPORTACION_BITACORA")
+        ) return;
+
+        const partes = nom.split("_");
+        let rawSexto = (partes.length >= 6) ? partes[5].split(".")[0].toUpperCase() : "";
+        const codigoEstado = rawSexto.split('-')[0];
+        const estadosValidosPublished = ["CR", "ACT", "AP", "CON"];
+
+        if (eDestino === "01_WIP" && (codigoEstado === "S0" || codigoEstado.startsWith("P0"))) {
+            sets["01_WIP"].add(nom);
+        } else if (eDestino === "02_SHARED" && codigoEstado.startsWith("S") && codigoEstado !== "S0") {
+            sets["02_SHARED"].add(nom);
+        } else if (eDestino === "03_PUBLISHED" && (codigoEstado.startsWith("A") || estadosValidosPublished.includes(codigoEstado))) {
+            sets["03_PUBLISHED"].add(nom);
         }
-
-        lastClickedMesh = hit.object;
-
-        const visNombre = document.getElementById("visElemNombre");
-        const btnOcultarVis = document.getElementById("btnVisOcultarSeleccionado");
-        if (visNombre) {
-            const catLabel = ifcCategoriesMap[hit.object.userData.categoriaBIM]?.label || hit.object.userData.categoriaBIM;
-            visNombre.innerText = `${catLabel} (ID: ${hit.object.userData.expressID || 'N/A'})`;
-        }
-        if (btnOcultarVis) {
-            btnOcultarVis.disabled = false;
-            btnOcultarVis.style.cursor = "pointer";
-        }
-
-        resaltarElementoIFC(hit.object);
-        mostrarPropiedadesElementoIFC(hit.object.userData);
-    }
-}
-
-function resaltarElementoIFC(mesh) {
-    if (highlightedMesh && originalMaterial) {
-        highlightedMesh.material = originalMaterial;
-    }
-    highlightedMesh = mesh;
-    originalMaterial = mesh.material;
-
-    mesh.material = new THREE.MeshStandardMaterial({
-        color: 0xd97706,
-        roughness: 0.2,
-        metalness: 0.1,
-        side: THREE.DoubleSide,
-        clippingPlanes: [ifcClippingPlane]
     });
+
+    const elWip = document.getElementById("countTabWip");
+    const elShared = document.getElementById("countTabShared");
+    const elPub = document.getElementById("countTabPublished");
+    const elArch = document.getElementById("countTabArchived");
+
+    if (elWip) elWip.innerText = `(${sets["01_WIP"].size})`;
+    if (elShared) elShared.innerText = `(${sets["02_SHARED"].size})`;
+    if (elPub) elPub.innerText = `(${sets["03_PUBLISHED"].size})`;
+    if (elArch) elArch.innerText = `(${countArchived})`;
 }
 
-function mostrarPropiedadesElementoIFC(userData) {
-    const card = document.getElementById("ifcPropertyCard");
-    const title = document.getElementById("ifcPropTitle");
-    const content = document.getElementById("ifcPropContent");
-    if (!card || !content) return;
-
-    abrirHerramientaEnBandeja("ifcPropertyCard");
-    title.innerText = `Elemento BIM (ID: ${userData.expressID || 'N/A'})`;
-
-    let html = `
-        <div style="margin-bottom: 4px;"><strong>ExpressID:</strong> ${userData.expressID}</div>
-        <div style="margin-bottom: 4px;"><strong>Familia BIM:</strong> ${ifcCategoriesMap[userData.categoriaBIM]?.label || userData.categoriaBIM}</div>
-        <div style="margin-bottom: 4px;"><strong>Norma:</strong> ISO 19650 Compliance</div>
-    `;
-
-    if (ifcApiInstance && userData.modelID !== undefined && userData.expressID !== undefined) {
-        try {
-            const props = ifcApiInstance.GetLine(userData.modelID, userData.expressID);
-            if (props) {
-                const tipoClase = (props.__proto__ && props.__proto__.constructor) ? props.__proto__.constructor.name : 'IfcElement';
-                html += `
-                    <div style="margin-bottom: 4px;"><strong>Tipo IFC:</strong> ${tipoClase}</div>
-                    ${props.Name && props.Name.value ? `<div style="margin-bottom: 4px;"><strong>Nombre:</strong> ${props.Name.value}</div>` : ''}
-                    ${props.ObjectType && props.ObjectType.value ? `<div style="margin-bottom: 4px;"><strong>Objeto:</strong> ${props.ObjectType.value}</div>` : ''}
-                    ${props.Tag && props.Tag.value ? `<div style="margin-bottom: 4px;"><strong>Tag / Marca:</strong> ${props.Tag.value}</div>` : ''}
-                `;
-            }
-        } catch (e) {
-            console.warn("Propiedad no consultable directamente:", e);
-        }
-    }
-
-    content.innerHTML = html;
-}
-
-function cerrarCardPropiedadesIFC() {
-    cerrarHerramientaDeBandeja("ifcPropertyCard");
-    if (highlightedMesh && originalMaterial) {
-        highlightedMesh.material = originalMaterial;
-        highlightedMesh = null;
-        originalMaterial = null;
-    }
-}
-
-// ==============================================================================
-// RENDERIZADO DE ENTREGABLES (ORDEN CRONOLÓGICO DESCENDENTE COMO BITÁCORA)
-// ==============================================================================
 async function loadFiles() {
     const tbody = document.getElementById("filesTableBody");
     if (!tbody || !activeProjectId) return;
@@ -4152,6 +2234,8 @@ async function loadFiles() {
         return;
     }
 
+    actualizarContadoresPestanas(files || []);
+
     if (!files || files.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6">No hay entregables activos en esta carpeta.</td></tr>`;
         return;
@@ -4169,7 +2253,8 @@ async function loadFiles() {
                 f.archivo_nombre.startsWith("NOTA_TECNICA_") ||
                 f.archivo_nombre.startsWith("CARGA DE ENTREGABLE") ||
                 f.archivo_nombre.startsWith("PROMOCIÓN_") ||
-                f.archivo_nombre.startsWith("CARGA_LOTE_ENTREGABLES")
+                f.archivo_nombre.startsWith("CARGA_LOTE_ENTREGABLES") ||
+                f.archivo_nombre.startsWith("EXPORTACION_BITACORA")
             ) return;
 
             if (f.archivo_nombre.includes("_OLD_") || f.archivo_nombre.includes("_RETIRED_") || f.estado_destino === "04_ARCHIVED") return;
@@ -4225,7 +2310,6 @@ async function loadFiles() {
         });
     }
 
-    // Ordenamiento cronológico estricto del más reciente al más antiguo (igual a la Bitácora)
     listaAProcesar.sort((a, b) => {
         const timeA = new Date(a.version).getTime() || 0;
         const timeB = new Date(b.version).getTime() || 0;
@@ -4339,6 +2423,7 @@ async function loadFiles() {
         }
     });
 
+    filtrarTablaEntregablesLocal();
     actualizarBarraAccionesPorLote();
 }
 
@@ -4423,6 +2508,8 @@ async function handleCreateProject(e) {
         return;
     }
 
+    mostrarProgresoCircular(40, `Generando estructura ISO 19650 en Drive para ${codigo}...`);
+
     const payload = {
         accion: "CREAR_PROYECTO",
         codigo_proyecto: codigo,
@@ -4431,8 +2518,6 @@ async function handleCreateProject(e) {
         tipo_obra: tipoObra.replace(/\s+/g, '')
     };
 
-    alert("Enviando orden a Google Drive...");
-
     try {
         const res = await fetch(WEBHOOK_APPS_SCRIPT, {
             method: "POST",
@@ -4440,6 +2525,9 @@ async function handleCreateProject(e) {
             body: JSON.stringify(payload)
         });
         const responseData = await res.json();
+        mostrarProgresoCircular(100, "Proyecto creado e indexado");
+        setTimeout(ocultarProgresoCircular, 250);
+
         if (responseData.status === "success") {
             closeProjectModal();
             alert("¡Estructura generada exitosamente!");
@@ -4448,6 +2536,7 @@ async function handleCreateProject(e) {
             alert("⚠️ Error en creación: " + responseData.message);
         }
     } catch (err) {
+        ocultarProgresoCircular();
         alert("Error de envío: " + err.message);
     }
 }
