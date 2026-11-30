@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administrador de Usuarios y Permisos | CDE InnovArqZ</title>
+    <title>Administrador de Usuarios y Permisos v2.8 | CDE InnovArqZ</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
@@ -15,6 +15,7 @@
             --bg-section-alt: #0b1120;
             --accent-copper: #d97706;
             --accent-copper-hover: #b45309;
+            --accent-sky: #38bdf8;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --border-color: #334155;
@@ -38,10 +39,74 @@
             padding: 1rem 0; 
             border-bottom: 1px solid var(--border-color); 
             margin-bottom: 2rem; 
+            flex-wrap: wrap;
+            gap: 1rem;
         }
-        .logo { font-size: 1.5rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 0.75rem; }
+        .logo { font-size: 1.5rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
         .logo span { color: var(--accent-copper); }
         
+        .version-badge {
+            display: inline-block;
+            background: rgba(217, 119, 6, 0.18);
+            border: 1px solid var(--accent-copper);
+            color: var(--accent-copper);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .admin-user-info {
+            text-align: right;
+            font-size: 0.82rem;
+            line-height: 1.3;
+        }
+
+        .btn-manual-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 1px solid var(--accent-sky);
+            color: var(--accent-sky);
+            font-weight: bold;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+        .btn-manual-link:hover {
+            background: var(--accent-sky);
+            color: #0f172a;
+        }
+
+        .btn-logout {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--danger-color);
+            color: #fca5a5;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-logout:hover {
+            background: var(--danger-color);
+            color: #fff;
+        }
+
         .card { 
             background-color: var(--bg-card); 
             border: 1px solid var(--border-color); 
@@ -50,6 +115,26 @@
             margin-bottom: 2rem; 
             box-shadow: 0 15px 35px var(--shadow-color); 
         }
+
+        .login-card {
+            max-width: 460px;
+            margin: 3rem auto;
+            text-align: center;
+        }
+        .login-card h2 {
+            color: var(--accent-copper);
+            margin-bottom: 0.5rem;
+            font-size: 1.35rem;
+        }
+
+        .otp-input-box {
+            text-align: center;
+            letter-spacing: 0.45em;
+            font-size: 1.3rem !important;
+            font-weight: 800;
+            color: var(--accent-sky) !important;
+        }
+
         .section-title { 
             font-size: 1.15rem; 
             font-weight: 700; 
@@ -57,6 +142,11 @@
             margin-bottom: 1.5rem; 
             border-bottom: 1px solid var(--border-color); 
             padding-bottom: 0.75rem; 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
         }
         .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
         .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -71,17 +161,46 @@
             font-size: 0.92rem; 
             outline: none; 
             width: 100%; 
+            transition: border-color 0.2s;
         }
+        input:focus, select:focus {
+            border-color: var(--accent-sky);
+        }
+
+        .filter-bar {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            background: var(--bg-section-alt);
+            padding: 1rem;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
         .badge-permiso { 
-            font-size: 0.8rem; 
+            font-size: 0.76rem; 
             font-weight: 700; 
-            padding: 0.4rem 0.8rem; 
+            padding: 0.35rem 0.7rem; 
             border-radius: 6px; 
             background-color: var(--border-color); 
             color: var(--text-muted); 
             display: inline-block;
         }
-        .badge-permiso.active { background-color: rgba(16, 185, 129, 0.2); color: var(--success-color); border: 1px solid var(--success-color); }
+        .badge-permiso.active { background-color: rgba(16, 185, 129, 0.18); color: var(--success-color); border: 1px solid var(--success-color); }
+        
+        .perm-pill {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-right: 4px;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent-sky);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+
         .btn-primary { 
             background-color: var(--accent-copper); 
             color: #fff; 
@@ -89,89 +208,71 @@
             padding: 0.85rem 2rem; 
             border-radius: 8px; 
             font-weight: 700; 
-            font-size: 1rem; 
+            font-size: 0.95rem; 
             cursor: pointer; 
             transition: opacity 0.2s;
         }
         .btn-primary:hover { opacity: 0.9; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-secondary {
+            background-color: #334155;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 0.65rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+
         .btn-danger { 
             background-color: var(--danger-color); 
             color: #fff; 
             border: none; 
             padding: 0.4rem 0.8rem; 
             border-radius: 6px; 
-            font-size: 0.8rem; 
+            font-size: 0.78rem; 
             cursor: pointer; 
             font-weight: 600; 
         }
 
-        /* CONTENEDOR CON SCROLL HORIZONTAL TÁCTIL PARA TABLAS */
         .table-responsive {
             width: 100%;
             overflow-x: auto;
             -webkit-overflow-scrolling: touch;
             touch-action: pan-x pan-y;
-            margin-top: 1rem;
+            margin-top: 0.5rem;
             border-radius: 8px;
             border: 1px solid var(--border-color);
         }
 
         table { 
             width: 100%; 
-            min-width: 680px; /* Asegura lectura clara de las 6 columnas en móvil */
+            min-width: 780px; 
             border-collapse: collapse; 
         }
         th, td { 
             padding: 0.75rem 1rem; 
             text-align: left; 
             border-bottom: 1px solid var(--border-color); 
-            font-size: 0.9rem; 
+            font-size: 0.88rem; 
             white-space: nowrap;
         }
         th { background-color: var(--bg-section-alt); color: var(--accent-copper); font-weight: 700; }
+        tr:hover td { background-color: rgba(11, 17, 32, 0.45); }
 
-        /* ========================================================================== */
-        /* RESPONSIVIDAD MÓVIL (PANTALLAS <= 768px)                                   */
-        /* ========================================================================== */
         @media (max-width: 768px) {
-            body {
-                padding: 1rem 0.8rem;
-            }
-
-            header {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 0.5rem;
-                margin-bottom: 1.2rem;
-            }
-
-            .logo {
-                font-size: 1.25rem;
-            }
-
-            .card {
-                padding: 1.2rem 1rem;
-                border-radius: 10px;
-                margin-bottom: 1.2rem;
-            }
-
-            .form-grid {
-                grid-template-columns: 1fr;
-                gap: 1rem;
-            }
-
-            .form-group.full {
-                grid-column: span 1;
-            }
-
-            input[type="text"], input[type="email"], select {
-                min-height: 44px; /* Ergonomía táctil */
-            }
-
-            .btn-primary {
-                width: 100%;
-                min-height: 46px;
-            }
+            body { padding: 1rem 0.8rem; }
+            header { flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-bottom: 1.2rem; }
+            .header-actions { width: 100%; justify-content: space-between; }
+            .admin-user-info { text-align: left; }
+            .logo { font-size: 1.25rem; }
+            .card { padding: 1.2rem 1rem; border-radius: 10px; margin-bottom: 1.2rem; }
+            .form-grid, .filter-bar { grid-template-columns: 1fr; gap: 0.85rem; }
+            .form-group.full { grid-column: span 1; }
+            input[type="text"], input[type="email"], select { min-height: 44px; }
+            .btn-primary { width: 100%; min-height: 46px; }
         }
     </style>
 </head>
@@ -181,103 +282,375 @@
         <div class="logo">
             <div>Innov<span>ArqZ</span></div>
             <small style="color: var(--text-muted); border-left: 1px solid var(--border-color); padding-left: 0.75rem;">Admin CDE ISO 19650</small>
+            <span class="version-badge">v2.8</span>
+        </div>
+        <div class="header-actions">
+            <div class="admin-user-info" id="adminUserInfo">Acceso Restringido • OTP</div>
+            <button type="button" id="btnAdminLogout" class="btn-logout" onclick="cerrarSesionAdmin()">🚪 Salir</button>
+            <a href="index.html" class="btn-secondary" style="text-decoration: none; padding: 6px 12px;">← Portal CDE</a>
+            <a href="manual.html" target="_blank" class="btn-manual-link" title="Manual de Operación CDE v2.8">?</a>
         </div>
     </header>
 
-    <div class="card">
-        <div class="section-title">👤 Registrar Nuevo Usuario y Asignar Rol</div>
+    <!-- VISTA DE ACCESO SEGURO OTP (SOLO ROLES DIRECTIVOS) -->
+    <div id="adminLoginView" class="card login-card">
+        <h2>🔐 Administración del CDE</h2>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.25rem;">
+            Acceso exclusivo para Dirección General, BIM Manager y SuperAdmin mediante token dinámico de 6 dígitos.
+        </p>
 
-        <form id="userForm" onsubmit="registrarUsuario(event)">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label>Nombre Completo</label>
-                    <input type="text" id="u_nombre" placeholder="Ej. Arq. Carlos Mendoza" required>
-                </div>
-                <div class="form-group">
-                    <label>Correo Electrónico</label>
-                    <input type="email" id="u_email" placeholder="carlos.mendoza@cliente.com" required>
-                </div>
-                <div class="form-group">
-                    <label>Empresa / Entidad</label>
-                    <input type="text" id="u_empresa" placeholder="Ej. Alcaldía de Pasto" required>
-                </div>
-                <div class="form-group">
-                    <label>Proyecto Asignado</label>
-                    <select id="u_proyecto" required>
-                        <option value="" disabled selected>Cargando proyectos...</option>
-                    </select>
-                </div>
-                <div class="form-group full">
-                    <label>Rol ISO 19650</label>
-                    <select id="u_rol" required>
-                        <option value="" disabled selected>-- Seleccionar Rol --</option>
-                        <option value="MODELADOR">MODELADOR (Especialista de Diseño)</option>
-                        <option value="REVISOR_EXTERNO">REVISOR EXTERNO (Consultor / Auditor)</option>
-                        <option value="CLIENTE">CLIENTE FINAL (Visualizador de Entregables)</option>
-                        <option value="SUPER_ADMIN">SUPER ADMIN (Director General)</option>
-                    </select>
-                </div>
-            </div>
+        <form id="adminRequestOtpForm" onsubmit="solicitarTokenAdmin(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+            <input type="email" id="adminEmailInput" placeholder="Correo directivo registrado en el CDE" required>
+            <button type="submit" id="btnAdminRequestOtp" class="btn-primary">📩 Enviar Token de Acceso (6 dígitos)</button>
+        </form>
 
-            <div style="margin-top: 1.5rem; text-align: right;">
-                <button type="submit" class="btn-primary" id="btnGuardar">Guardar Usuario y Permisos</button>
+        <form id="adminVerifyOtpForm" onsubmit="validarTokenAdmin(event)" style="display: none; flex-direction: column; gap: 1rem;">
+            <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid var(--accent-sky); border-radius: 8px; padding: 0.75rem; font-size: 0.82rem;">
+                Código de 6 dígitos enviado a:<br>
+                <strong id="adminOtpEmailLabel" style="color: var(--accent-sky);"></strong>
             </div>
+            <input type="text" id="adminOtpInput" class="otp-input-box" placeholder="000000" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required>
+            <button type="submit" id="btnAdminVerifyOtp" class="btn-primary" style="background-color: var(--success-color);">🔓 Verificar e Ingresar</button>
+            <button type="button" class="btn-secondary" onclick="volverCorreoAdmin()">← Cambiar correo o reenviar código</button>
         </form>
     </div>
 
-    <div class="card">
-        <div class="section-title">📋 Usuarios Registrados y Permisos por Proyecto</div>
-        
-        <!-- ENVOLTORIO CON DESPLAZAMIENTO TÁCTIL INDEPENDIENTE -->
-        <div class="table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nombre</th>
-                        <th>Email</th>
-                        <th>Empresa</th>
-                        <th>Proyecto</th>
-                        <th>Rol</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="tablaUsuarios">
-                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Cargando usuarios...</td></tr>
-                </tbody>
-            </table>
+    <!-- PANEL ADMINISTRATIVO (OCULTO HASTA VALIDAR TOKEN DIRECTIVO) -->
+    <div id="adminDashboardView" style="display: none;">
+        <div class="card">
+            <div class="section-title">👤 Registrar / Actualizar Usuario y Asignar Rol ISO 19650</div>
+
+            <form id="userForm" onsubmit="registrarUsuario(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nombre Completo</label>
+                        <input type="text" id="u_nombre" placeholder="Ej. Arq. Carlos Mendoza" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Correo Electrónico (Recepción de Token OTP)</label>
+                        <input type="email" id="u_email" placeholder="carlos.mendoza@cliente.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Empresa / Entidad</label>
+                        <input type="text" id="u_empresa" placeholder="Ej. Alcaldía de Pasto" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Proyecto Asignado</label>
+                        <select id="u_proyecto" required>
+                            <option value="" disabled selected>Cargando proyectos...</option>
+                        </select>
+                    </div>
+                    <div class="form-group full">
+                        <label>Rol ISO 19650</label>
+                        <select id="u_rol" required>
+                            <option value="" disabled selected>-- Seleccionar Rol --</option>
+                            <option value="MODELADOR">MODELADOR (Especialista de Diseño — WIP + SHARED)</option>
+                            <option value="REVISOR_EXTERNO">REVISOR EXTERNO (Consultor / Auditor — SHARED + PUBLISHED)</option>
+                            <option value="CLIENTE">CLIENTE FINAL (Visualizador y Firma de Actas — PUBLISHED)</option>
+                            <option value="SUPER_ADMIN">SUPER ADMIN (Director General / BIM Manager — Acceso Total)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="margin-top: 1.5rem; text-align: right;">
+                    <button type="submit" class="btn-primary" id="btnGuardar">Guardar Usuario y Permisos</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="section-title">
+                <span>📋 Usuarios Registrados y Permisos por Proyecto</span>
+                <small id="totalAsignacionesBadge" style="color: var(--accent-sky); font-size: 0.85rem;">0 asignaciones</small>
+            </div>
+
+            <!-- FILTRO RÁPIDO POR TEXTO, PROYECTO Y ROL -->
+            <div class="filter-bar">
+                <input type="text" id="filtroTextoAdmin" oninput="aplicarFiltrosTablaAdmin()" placeholder="🔍 Buscar por nombre, correo o empresa...">
+                <select id="filtroProyectoAdmin" onchange="aplicarFiltrosTablaAdmin()">
+                    <option value="">Todos los proyectos</option>
+                </select>
+                <select id="filtroRolAdmin" onchange="aplicarFiltrosTablaAdmin()">
+                    <option value="">Todos los roles</option>
+                    <option value="MODELADOR">MODELADOR</option>
+                    <option value="REVISOR_EXTERNO">REVISOR_EXTERNO</option>
+                    <option value="CLIENTE">CLIENTE</option>
+                    <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                </select>
+            </div>
+            
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Email</th>
+                            <th>Empresa</th>
+                            <th>Proyecto</th>
+                            <th>Rol</th>
+                            <th>Contenedores</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaUsuarios">
+                        <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Cargando usuarios...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
 <script>
     const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
     const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
+    const WEBHOOK_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbyZROxo0lJW9ImGGlRfS-Ila6H5pMAgN4RupXKV4_WwKcBewLku3kgyvh_Tr359Oij01w/exec";
+
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    let currentAdminUser = null;
+    let pendingAdminEmail = null;
+    let listaPermisosCache = [];
+
+    // =========================================================================
+    // ANILLO CIRCULAR DE PROGRESO (SVG RADIAL PROGRESS RING v2.8)
+    // =========================================================================
+    function mostrarProgresoAdmin(porcentaje, mensaje = "Procesando...") {
+        let overlay = document.getElementById("adminProgressOverlay");
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = "adminProgressOverlay";
+            overlay.style.cssText = "position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(4px); z-index:200000; display:flex; align-items:center; justify-content:center;";
+            document.body.appendChild(overlay);
+        }
+
+        const pct = Math.min(100, Math.max(0, Math.round(porcentaje)));
+        const r = 34;
+        const c = 2 * Math.PI * r;
+        const offset = c - (pct / 100) * c;
+
+        overlay.style.display = "flex";
+        overlay.innerHTML = `
+            <div style="background:#0f172a; border:1px solid #d97706; border-radius:12px; padding:22px 28px; text-align:center; box-shadow:0 12px 32px rgba(0,0,0,0.7); max-width:340px; width:90%;">
+                <div style="position:relative; width:84px; height:84px; margin:0 auto 12px auto; display:flex; align-items:center; justify-content:center;">
+                    <svg width="84" height="84" style="transform: rotate(-90deg);">
+                        <circle cx="42" cy="42" r="${r}" stroke="#1e293b" stroke-width="6" fill="transparent" />
+                        <circle cx="42" cy="42" r="${r}" stroke="#d97706" stroke-width="6" fill="transparent"
+                            stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"
+                            stroke-linecap="round" style="transition: stroke-dashoffset 0.2s ease;" />
+                    </svg>
+                    <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
+                </div>
+                <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
+                <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ v2.8</small>
+            </div>
+        `;
+    }
+
+    function ocultarProgresoAdmin() {
+        const overlay = document.getElementById("adminProgressOverlay");
+        if (overlay) overlay.style.display = "none";
+    }
+
+    // =========================================================================
+    // VALIDACIÓN DE ROL DIRECTIVO Y AUTENTICACIÓN OTP (v2.8)
+    // =========================================================================
+    function esRolDirectivoAutorizado(user) {
+        if (!user || !user.cargo) return false;
+        const cargoUpper = String(user.cargo).toUpperCase();
+        return (
+            cargoUpper.includes("SUPER_ADMIN") ||
+            cargoUpper.includes("BIM MANAGER") ||
+            cargoUpper.includes("DIRECTOR GENERAL")
+        );
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-        cargarProyectos();
-        cargarListaUsuarios();
+        const savedSession = sessionStorage.getItem("cde_innovarqz_user");
+        if (savedSession) {
+            try {
+                const parsed = JSON.parse(savedSession);
+                if (esRolDirectivoAutorizado(parsed)) {
+                    activarSesionAdmin(parsed);
+                    return;
+                }
+            } catch (e) {
+                sessionStorage.removeItem("cde_innovarqz_user");
+            }
+        }
     });
 
-    async function cargarProyectos() {
-        const select = document.getElementById('u_proyecto');
-        const { data: proyectos, error } = await supabaseClient.from('proyectos').select('*').eq('activo', true);
-        if (error || !proyectos || proyectos.length === 0) {
-            select.innerHTML = '<option value="">No hay proyectos activos</option>';
+    async function solicitarTokenAdmin(event) {
+        event.preventDefault();
+        const emailInput = document.getElementById("adminEmailInput");
+        const btn = document.getElementById("btnAdminRequestOtp");
+        const email = emailInput.value.trim().toLowerCase();
+
+        if (!email) return;
+
+        btn.disabled = true;
+        btn.innerText = "Verificando credenciales directivas...";
+
+        try {
+            // Pre-verificación de rol directivo antes de solicitar el token
+            const { data: userCheck } = await supabaseClient
+                .from("usuarios")
+                .select("email, cargo, activo")
+                .eq("email", email)
+                .single();
+
+            if (!userCheck || userCheck.activo === false) {
+                throw new Error("El correo ingresado no está registrado o se encuentra inactivo en el CDE.");
+            }
+            if (!esRolDirectivoAutorizado(userCheck)) {
+                throw new Error("Acceso denegado: Este módulo es exclusivo para Dirección General, BIM Manager o SuperAdmin.");
+            }
+
+            const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                    accion: "SOLICITAR_TOKEN_OTP",
+                    email: email
+                })
+            });
+            const data = await res.json();
+
+            if (data.status === "success") {
+                pendingAdminEmail = email;
+                document.getElementById("adminRequestOtpForm").style.display = "none";
+                document.getElementById("adminVerifyOtpForm").style.display = "flex";
+                document.getElementById("adminOtpEmailLabel").innerText = email;
+                const otpInput = document.getElementById("adminOtpInput");
+                otpInput.value = "";
+                otpInput.focus();
+            } else {
+                alert("⛔ " + (data.message || "No se pudo enviar el token."));
+            }
+        } catch (err) {
+            alert("⛔ " + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "📩 Enviar Token de Acceso (6 dígitos)";
+        }
+    }
+
+    async function validarTokenAdmin(event) {
+        event.preventDefault();
+        const otpInput = document.getElementById("adminOtpInput");
+        const btn = document.getElementById("btnAdminVerifyOtp");
+        const token = otpInput.value.trim();
+
+        if (!pendingAdminEmail || !/^\d{6}$/.test(token)) {
+            alert("⚠️ Ingrese el código numérico de 6 dígitos enviado a su correo.");
             return;
         }
-        select.innerHTML = '<option value="" disabled selected>-- Seleccionar Proyecto --</option>';
+
+        btn.disabled = true;
+        btn.innerText = "Validando token...";
+
+        try {
+            const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                    accion: "VALIDAR_TOKEN_OTP",
+                    email: pendingAdminEmail,
+                    token: token
+                })
+            });
+            const data = await res.json();
+
+            if (data.status === "success" && data.user) {
+                if (!esRolDirectivoAutorizado(data.user)) {
+                    throw new Error("Su rol no tiene privilegios de administración.");
+                }
+                sessionStorage.setItem("cde_innovarqz_user", JSON.stringify(data.user));
+                activarSesionAdmin(data.user);
+            } else {
+                alert("⛔ " + (data.message || "Token inválido o expirado."));
+                otpInput.value = "";
+                otpInput.focus();
+            }
+        } catch (err) {
+            alert("⛔ " + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "🔓 Verificar e Ingresar";
+        }
+    }
+
+    function volverCorreoAdmin() {
+        pendingAdminEmail = null;
+        document.getElementById("adminVerifyOtpForm").style.display = "none";
+        document.getElementById("adminRequestOtpForm").style.display = "flex";
+        document.getElementById("adminEmailInput")?.focus();
+    }
+
+    function activarSesionAdmin(user) {
+        currentAdminUser = user;
+        document.getElementById("adminLoginView").style.display = "none";
+        document.getElementById("adminDashboardView").style.display = "block";
+        document.getElementById("btnAdminLogout").style.display = "inline-flex";
+        document.getElementById("adminUserInfo").innerHTML = `
+            <strong>${user.nombre_completo}</strong><br>
+            <small style="color: var(--accent-copper);">${user.cargo}</small>
+        `;
+
+        cargarProyectos();
+        cargarListaUsuarios();
+    }
+
+    function cerrarSesionAdmin() {
+        if (!confirm("¿Confirma cerrar la sesión administrativa?")) return;
+        sessionStorage.removeItem("cde_innovarqz_user");
+        currentAdminUser = null;
+        pendingAdminEmail = null;
+        document.getElementById("adminDashboardView").style.display = "none";
+        document.getElementById("btnAdminLogout").style.display = "none";
+        document.getElementById("adminUserInfo").innerText = "Sesión cerrada";
+        document.getElementById("adminLoginView").style.display = "block";
+        volverCorreoAdmin();
+    }
+
+    // =========================================================================
+    // GESTIÓN DE PROYECTOS, USUARIOS Y PERMISOS
+    // =========================================================================
+    async function cargarProyectos() {
+        const selectForm = document.getElementById('u_proyecto');
+        const selectFiltro = document.getElementById('filtroProyectoAdmin');
+
+        const { data: proyectos, error } = await supabaseClient
+            .from('proyectos')
+            .select('*')
+            .eq('activo', true)
+            .order('id', { ascending: false });
+
+        if (error || !proyectos || proyectos.length === 0) {
+            selectForm.innerHTML = '<option value="">No hay proyectos activos</option>';
+            return;
+        }
+
+        selectForm.innerHTML = '<option value="" disabled selected>-- Seleccionar Proyecto --</option>';
+        selectFiltro.innerHTML = '<option value="">Todos los proyectos</option>';
+
         proyectos.forEach(p => {
-            select.innerHTML += `<option value="${p.id}">${p.nombre} (${p.codigo_proyecto})</option>`;
+            selectForm.innerHTML += `<option value="${p.id}">${p.nombre} (${p.codigo_proyecto})</option>`;
+            selectFiltro.innerHTML += `<option value="${p.codigo_proyecto}">${p.codigo_proyecto} — ${p.cliente || p.nombre}</option>`;
         });
     }
 
     async function registrarUsuario(event) {
         event.preventDefault();
+        if (!esRolDirectivoAutorizado(currentAdminUser)) {
+            alert("⛔ Sesión no autorizada.");
+            return;
+        }
+
         const btn = document.getElementById('btnGuardar');
         btn.disabled = true;
 
         const nombre = document.getElementById('u_nombre').value.trim();
-        const email = document.getElementById('u_email').value.trim();
+        const email = document.getElementById('u_email').value.trim().toLowerCase();
         const empresa = document.getElementById('u_empresa').value.trim();
         const proyectoId = document.getElementById('u_proyecto').value;
         const rol = document.getElementById('u_rol').value;
@@ -287,27 +660,82 @@
         const permisoPublished = (rol === 'CLIENTE' || rol === 'REVISOR_EXTERNO' || rol === 'SUPER_ADMIN');
 
         try {
-            let { data: usuarioData } = await supabaseClient.from('usuarios').select('*').eq('email', email).single();
+            mostrarProgresoAdmin(25, "Verificando cuenta de usuario en Supabase...");
+            let { data: usuarioData } = await supabaseClient
+                .from('usuarios')
+                .select('*')
+                .eq('email', email)
+                .single();
             
             if (!usuarioData) {
-                const { data: nuevoUsuario, error: errUser } = await supabaseClient.from('usuarios').insert([{
-                    nombre_completo: nombre, email: email, empresa: empresa, cargo: rol
-                }]).select();
+                mostrarProgresoAdmin(50, "Registrando nuevo usuario en el directorio CDE...");
+                const { data: nuevoUsuario, error: errUser } = await supabaseClient
+                    .from('usuarios')
+                    .insert([{
+                        nombre_completo: nombre,
+                        email: email,
+                        empresa: empresa,
+                        cargo: rol,
+                        activo: true
+                    }])
+                    .select();
                 if (errUser) throw errUser;
                 usuarioData = nuevoUsuario[0];
+            } else {
+                mostrarProgresoAdmin(50, "Actualizando datos base del usuario existente...");
+                await supabaseClient
+                    .from('usuarios')
+                    .update({
+                        nombre_completo: nombre,
+                        empresa: empresa,
+                        cargo: rol,
+                        activo: true
+                    })
+                    .eq('id', usuarioData.id);
             }
 
-            const { error: errPerms } = await supabaseClient.from('permisos_proyecto').insert([{
-                usuario_id: usuarioData.id, proyecto_id: proyectoId, rol: rol,
-                permiso_wip: permisoWip, permiso_shared: permisoShared, permiso_published: permisoPublished
-            }]);
+            mostrarProgresoAdmin(80, "Asignando matriz de permisos ISO 19650 al proyecto...");
+            // Verificar si ya existe asignación para evitar duplicados
+            const { data: permExistente } = await supabaseClient
+                .from('permisos_proyecto')
+                .select('id')
+                .eq('usuario_id', usuarioData.id)
+                .eq('proyecto_id', proyectoId)
+                .single();
 
-            if (errPerms) throw errPerms;
+            if (permExistente) {
+                const { error: errUpd } = await supabaseClient
+                    .from('permisos_proyecto')
+                    .update({
+                        rol: rol,
+                        permiso_wip: permisoWip,
+                        permiso_shared: permisoShared,
+                        permiso_published: permisoPublished
+                    })
+                    .eq('id', permExistente.id);
+                if (errUpd) throw errUpd;
+            } else {
+                const { error: errIns } = await supabaseClient
+                    .from('permisos_proyecto')
+                    .insert([{
+                        usuario_id: usuarioData.id,
+                        proyecto_id: proyectoId,
+                        rol: rol,
+                        permiso_wip: permisoWip,
+                        permiso_shared: permisoShared,
+                        permiso_published: permisoPublished
+                    }]);
+                if (errIns) throw errIns;
+            }
 
-            alert("✅ Asignación de proyecto y permisos creada exitosamente.");
+            mostrarProgresoAdmin(100, "Permisos asignados correctamente");
+            setTimeout(ocultarProgresoAdmin, 250);
+
+            alert(`✅ Usuario "${nombre}" (${email}) configurado con rol ${rol}. Ya puede solicitar su token OTP de 6 dígitos para ingresar.`);
             document.getElementById('userForm').reset();
             cargarListaUsuarios();
         } catch (err) {
+            ocultarProgresoAdmin();
             alert("⚠️ Error al registrar: " + err.message);
         } finally {
             btn.disabled = false;
@@ -316,28 +744,68 @@
 
     async function cargarListaUsuarios() {
         const tbody = document.getElementById('tablaUsuarios');
-        const { data: permisos, error } = await supabaseClient.from('permisos_proyecto').select(`
-            id, usuario_id, rol,
-            usuarios (id, nombre_completo, email, empresa),
-            proyectos (codigo_proyecto, nombre)
-        `);
+        const { data: permisos, error } = await supabaseClient
+            .from('permisos_proyecto')
+            .select(`
+                id, usuario_id, rol, permiso_wip, permiso_shared, permiso_published,
+                usuarios (id, nombre_completo, email, empresa),
+                proyectos (codigo_proyecto, nombre)
+            `)
+            .order('id', { ascending: false });
 
-        if (error || !permisos || permisos.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No hay usuarios asignados.</td></tr>';
+        if (error || !permisos) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger-color);">Error al cargar permisos.</td></tr>';
+            return;
+        }
+
+        listaPermisosCache = permisos;
+        aplicarFiltrosTablaAdmin();
+    }
+
+    function aplicarFiltrosTablaAdmin() {
+        const tbody = document.getElementById('tablaUsuarios');
+        const badgeTotal = document.getElementById('totalAsignacionesBadge');
+        const txtFiltro = (document.getElementById('filtroTextoAdmin')?.value || "").trim().toLowerCase();
+        const proyFiltro = document.getElementById('filtroProyectoAdmin')?.value || "";
+        const rolFiltro = document.getElementById('filtroRolAdmin')?.value || "";
+
+        const filtrados = listaPermisosCache.filter(p => {
+            const u = p.usuarios || {};
+            const pr = p.proyectos || {};
+            const cumpleTexto = !txtFiltro ||
+                (u.nombre_completo || "").toLowerCase().includes(txtFiltro) ||
+                (u.email || "").toLowerCase().includes(txtFiltro) ||
+                (u.empresa || "").toLowerCase().includes(txtFiltro);
+            const cumpleProy = !proyFiltro || (pr.codigo_proyecto === proyFiltro);
+            const cumpleRol = !rolFiltro || (p.rol === rolFiltro);
+            return cumpleTexto && cumpleProy && cumpleRol;
+        });
+
+        if (badgeTotal) badgeTotal.innerText = `${filtrados.length} asignaciones`;
+
+        if (filtrados.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No hay asignaciones que coincidan con el filtro.</td></tr>';
             return;
         }
 
         tbody.innerHTML = '';
-        permisos.forEach(p => {
+        filtrados.forEach(p => {
             const u = p.usuarios || {};
             const pr = p.proyectos || {};
+            const badgesContenedores = [
+                p.permiso_wip ? '<span class="perm-pill">WIP</span>' : '',
+                p.permiso_shared ? '<span class="perm-pill">SHARED</span>' : '',
+                p.permiso_published ? '<span class="perm-pill">PUBLISHED</span>' : ''
+            ].join('');
+
             tbody.innerHTML += `
                 <tr>
                     <td><strong>${u.nombre_completo || 'N/A'}</strong></td>
                     <td>${u.email || 'N/A'}</td>
                     <td>${u.empresa || 'N/A'}</td>
-                    <td>${pr.codigo_proyecto || 'N/A'}</td>
+                    <td><strong>${pr.codigo_proyecto || 'N/A'}</strong></td>
                     <td><span class="badge-permiso active">${p.rol}</span></td>
+                    <td>${badgesContenedores || '—'}</td>
                     <td>
                         <button class="btn-danger" onclick="revocarAcceso('${p.id}', '${u.nombre_completo}')">Revocar Acceso</button>
                     </td>
@@ -347,9 +815,18 @@
     }
 
     async function revocarAcceso(permisoId, nombreUsuario) {
+        if (!esRolDirectivoAutorizado(currentAdminUser)) {
+            alert("⛔ Sesión no autorizada.");
+            return;
+        }
         if (!confirm(`¿Desea revocar el acceso a este proyecto para ${nombreUsuario}?`)) return;
 
+        mostrarProgresoAdmin(55, `Revocando acceso de ${nombreUsuario}...`);
+
         const { error } = await supabaseClient.from('permisos_proyecto').delete().eq('id', permisoId);
+        mostrarProgresoAdmin(100, "Acceso revocado");
+        setTimeout(ocultarProgresoAdmin, 200);
+
         if (error) {
             alert("Error al eliminar permiso: " + error.message);
         } else {
