@@ -3,71 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CDE | InnovArqZ Soluciones Integrales S.A.S.</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>CDE v2.8 | InnovArqZ Soluciones Integrales S.A.S.</title>
+    <link rel="stylesheet" href="styles.css?v=2.8">
+    <link rel="stylesheet" href="viewers/viewer.css?v=2.8">
     
     <!-- Librerías Base CDE -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
     <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
-    <!-- Generador QR Vectorial Autónomo (Offline) v2.5 -->
+    <!-- Generador QR Vectorial Autónomo (Offline) -->
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 
     <!-- Motor 3D Three.js y OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-    <!-- ESTILOS AISLADOS EXCLUSIVOS PARA EL VISOR 3D, BANDEJA LATERAL ACOPLABLE Y MODO CAMINAR (V2.5) -->
     <style>
-        /* Bloqueo estricto del pull-to-refresh confinado ÚNICAMENTE al visor 3D y canvas */
-        #viewerModal, #modalIfcContainer, #modalIfcContainer canvas {
-            overscroll-behavior: none !important;
-            overscroll-behavior-y: none !important;
-            touch-action: none !important;
+        .version-badge-nav {
+            display: inline-block;
+            background: rgba(217, 119, 6, 0.18);
+            border: 1px solid var(--accent-copper, #d97706);
+            color: var(--accent-copper, #d97706);
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 10px;
+            margin-left: 6px;
+            vertical-align: middle;
         }
 
-        /* Bloqueo estricto de selección de texto en la botonera flotante y bandeja */
-        #ifcMainToolbar, #ifcMainToolbar *, #ifcToolsDropdownMenu, #ifcToolsDropdownMenu *, #ifcSideTray, #ifcSideTray * {
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            -webkit-touch-callout: none !important;
-            -moz-user-select: none !important;
-            -ms-user-select: none !important;
-        }
-
-        /* Botonera y Menú Desplegable */
-        .btn-subtool {
-            background: #1e293b;
-            color: #f8fafc;
-            border: 1px solid #334155;
-            border-radius: 4px;
-            padding: 5px 2px;
-            font-size: 0.68rem;
-            cursor: pointer;
-            text-align: center;
-            transition: background 0.15s, border-color 0.15s;
-        }
-        .btn-subtool:hover {
-            background: #334155;
-            border-color: #38bdf8;
-            color: #38bdf8;
-        }
-        .menu-tool-row {
-            padding: 6px 14px;
-            font-size: 0.74rem;
-            color: #e2e8f0;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: background 0.15s, color 0.15s;
-        }
-        .menu-tool-row:hover {
-            background: rgba(56, 189, 248, 0.12);
-            color: #38bdf8;
-        }
-
-        /* Botón de acceso al manual en el encabezado */
         .btn-manual-link {
             display: flex;
             align-items: center;
@@ -92,241 +56,33 @@
             box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
         }
 
-        /* ==========================================================================
-           BANDEJA LATERAL ACOPLABLE ("DOCKING TRAY" ESTILO SKETCHUP)
-           ========================================================================== */
-        .ifc-side-tray {
-            position: absolute;
-            top: 56px;
-            right: 12px;
-            bottom: 20px;
-            width: 300px;
-            max-width: calc(100vw - 24px);
-            z-index: 45;
+        .btn-logout-nav {
             display: none;
-            flex-direction: column;
-            gap: 8px;
-            overflow-y: auto;
-            overflow-x: hidden;
-            pointer-events: none;
-            padding-right: 2px;
-        }
-
-        .ifc-tray-card {
-            background: rgba(15, 23, 42, 0.96);
-            border: 1px solid #334155;
-            border-radius: 8px;
-            backdrop-filter: blur(8px);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
-            display: none;
-            pointer-events: auto;
-            flex-shrink: 0;
-            overflow: hidden;
-            transition: border-color 0.2s ease;
-        }
-        .ifc-tray-card:hover {
-            border-color: #475569;
-        }
-
-        .tray-card-header {
-            display: flex;
-            justify-content: space-between;
             align-items: center;
-            padding: 8px 12px;
-            background: rgba(30, 41, 59, 0.7);
-            border-bottom: 1px solid #334155;
-            cursor: pointer;
-            user-select: none;
-        }
-        .tray-card-header:hover {
-            background: rgba(51, 65, 85, 0.8);
-        }
-
-        .tray-card-title {
-            font-size: 0.78rem;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .tray-card-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn-tray-toggle, .btn-tray-close {
-            background: none;
-            border: none;
-            color: #94a3b8;
-            font-size: 0.85rem;
-            cursor: pointer;
-            padding: 2px 4px;
-            border-radius: 4px;
-            transition: color 0.15s;
-        }
-        .btn-tray-toggle:hover { color: #38bdf8; }
-        .btn-tray-close:hover { color: #ef4444; }
-
-        .tray-card-body {
-            padding: 10px 12px;
-            font-size: 0.74rem;
-            color: #cbd5e1;
-        }
-
-        /* Árbol de niveles dentro de la bandeja */
-        .ifc-levels-list {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            max-height: 180px;
-            overflow-y: auto;
-            margin-top: 6px;
-        }
-
-        .ifc-level-item {
-            background: rgba(30, 41, 59, 0.85);
-            border: 1px solid #334155;
-            padding: 5px 8px;
-            border-radius: 5px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.73rem;
-        }
-
-        .btn-level-act {
-            border: none;
-            padding: 3px 6px;
-            border-radius: 4px;
-            font-size: 0.68rem;
-            cursor: pointer;
-            font-weight: bold;
-        }
-
-        /* Menú Contextual Flotante de Clic Derecho (Exclusivo BIM) */
-        #ifcContextMenu {
-            position: absolute;
-            z-index: 60;
-            background: rgba(15, 23, 42, 0.96);
-            border: 1px solid #38bdf8;
-            border-radius: 8px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
-            backdrop-filter: blur(8px);
-            display: none;
-            flex-direction: column;
-            min-width: 190px;
-            padding: 4px 0;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        .ifc-context-item {
-            padding: 8px 14px;
-            font-size: 0.76rem;
-            color: #e2e8f0;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: background 0.15s, color 0.15s;
-        }
-
-        .ifc-context-item:hover {
-            background: rgba(56, 189, 248, 0.15);
-            color: #38bdf8;
-        }
-
-        .ifc-context-separator {
-            height: 1px;
-            background: #334155;
-            margin: 3px 0;
-        }
-
-        /* Modal Consolidado de Capturas - Máxima prioridad Z-Index */
-        #capturaConsolidadaModal {
-            z-index: 99999 !important;
-        }
-
-        .captura-thumb-item {
-            position: relative;
-            display: inline-block;
-            border: 2px solid #334155;
+            gap: 5px;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 5px 10px;
             border-radius: 6px;
-            overflow: hidden;
-            width: 110px;
-            height: 80px;
-            background: #0f172a;
-            flex-shrink: 0;
-        }
-        .captura-thumb-item img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        .btn-delete-thumb {
-            position: absolute;
-            top: 2px;
-            right: 2px;
-            background: rgba(239, 68, 68, 0.9);
-            color: #fff;
-            border: none;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            font-size: 0.7rem;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
+            transition: all 0.15s ease;
         }
-
-        /* Controles táctiles de caminata (Touch D-Pad) */
-        .walk-touch-container {
-            position: absolute;
-            bottom: 25px;
-            left: 25px;
-            z-index: 99999 !important;
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            -webkit-touch-callout: none !important;
-            pointer-events: auto !important;
-        }
-        .walk-touch-row {
-            display: flex;
-            gap: 8px;
-        }
-        .walk-btn-dir {
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            background: rgba(15, 23, 42, 0.9);
-            border: 2px solid rgba(56, 189, 248, 0.8);
-            color: #38bdf8;
-            font-size: 1.2rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            touch-action: none !important;
-            cursor: pointer !important;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.6);
-            user-select: none !important;
-            -webkit-user-select: none !important;
-            pointer-events: auto !important;
-        }
-        .walk-btn-dir:active {
-            background: rgba(56, 189, 248, 0.6);
+        .btn-logout-nav:hover {
+            background: #ef4444;
             color: #fff;
-            transform: scale(0.92);
         }
 
-        /* Estilo responsivo optimizado para el modal unificado de subida */
+        .otp-input-box {
+            text-align: center;
+            letter-spacing: 0.45em;
+            font-size: 1.25rem !important;
+            font-weight: bold;
+            color: #38bdf8 !important;
+        }
+
         .upload-modal-container {
             max-width: 680px;
             width: 95vw;
@@ -363,75 +119,39 @@
                 grid-template-columns: 1fr;
             }
         }
-
-        /* REGLA RESPONSIVA AISLADA PARA MÓVILES (< 600px) */
-        @media (max-width: 600px) {
-            #ifcMainToolbar {
-                top: 8px !important;
-                right: 8px !important;
-                gap: 4px !important;
-            }
-            #ifcMainToolbar .btn-toolbar-text {
-                display: none !important;
-            }
-            #btnToggleToolMenu,
-            #btnDispararCaptura,
-            #btnBandejaCapturas {
-                padding: 0 8px !important;
-                height: 34px !important;
-            }
-            #ifcToolsDropdownMenu {
-                top: 48px !important;
-                right: 8px !important;
-                width: calc(100vw - 20px) !important;
-                max-width: 250px !important;
-            }
-            .ifc-side-tray {
-                top: 50px !important;
-                right: 8px !important;
-                bottom: 80px !important;
-                width: calc(100vw - 16px) !important;
-            }
-            .walk-touch-container {
-                position: absolute !important;
-                bottom: 95px !important;
-                left: 16px !important;
-                z-index: 99999 !important;
-                pointer-events: auto !important;
-                transform: scale(0.85);
-                transform-origin: bottom left;
-            }
-            .walk-btn-dir {
-                width: 44px !important;
-                height: 44px !important;
-                font-size: 1.1rem !important;
-            }
-            #ifcContextGuideBar {
-                bottom: 6px !important;
-                padding: 4px 10px !important;
-                font-size: 0.68rem !important;
-                max-width: calc(100vw - 20px) !important;
-            }
-        }
     </style>
 </head>
 <body>
     <header class="navbar">
-        <div class="logo">Innov<span>ArqZ</span> <small>CDE ISO 19650</small></div>
-        <div style="display: flex; align-items: center; gap: 14px;">
-            <div class="user-info" id="userInfo">Cargando usuario...</div>
+        <div class="logo">Innov<span>ArqZ</span> <small>CDE ISO 19650</small><span class="version-badge-nav">v2.8</span></div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div class="user-info" id="userInfo">Acceso Seguro OTP</div>
+            <button type="button" id="btnLogoutSession" class="btn-logout-nav" onclick="cerrarSesionCDE()" title="Cerrar sesión actual">🚪 Salir</button>
             <a href="https://cde.innovarqzsas.com/manual" target="_blank" class="btn-manual-link" title="Manual de Operación CDE">?</a>
         </div>
     </header>
 
     <div class="container">
-        <!-- VISTA LOGIN -->
+        <!-- VISTA LOGIN CON TOKEN OTP DE 6 DÍGITOS (v2.8) -->
         <div id="loginView" class="card login-card">
             <h2>Acceso al Portal CDE</h2>
-            <form id="loginForm">
-                <input type="email" id="emailInput" placeholder="Correo electrónico" required>
-                <input type="password" id="passwordInput" placeholder="Contraseña" required>
-                <button type="submit" class="btn-primary">Iniciar Sesión</button>
+            <p style="margin-bottom: 14px;"><small style="color: var(--text-muted);">Autenticación de doble verificación ISO 19650 mediante token dinámico de un solo uso.</small></p>
+
+            <!-- Paso 1: Solicitar Token OTP -->
+            <form id="requestOtpForm" style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="email" id="emailInput" placeholder="Ingrese su correo registrado en el CDE" required>
+                <button type="submit" id="btnRequestOtp" class="btn-primary">📩 Enviar Token de Acceso (6 dígitos)</button>
+            </form>
+
+            <!-- Paso 2: Validar Token OTP -->
+            <form id="verifyOtpForm" style="display: none; flex-direction: column; gap: 12px;">
+                <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid #38bdf8; border-radius: 6px; padding: 8px; font-size: 0.78rem; color: #e2e8f0;">
+                    Hemos enviado un código de 6 dígitos a:<br>
+                    <strong id="otpTargetEmailLabel" style="color: #38bdf8;"></strong>
+                </div>
+                <input type="text" id="otpCodeInput" class="otp-input-box" placeholder="000000" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required>
+                <button type="submit" id="btnVerifyOtp" class="btn-primary" style="background: #10b981;">🔓 Verificar e Ingresar</button>
+                <button type="button" class="btn-secondary" style="font-size: 0.75rem;" onclick="volverASolicitarCorreo()">← Cambiar correo o reenviar código</button>
             </form>
         </div>
 
@@ -452,14 +172,20 @@
                     </div>
 
                     <div class="tabs">
-                        <button class="tab-btn active" data-tab="01_WIP">01_WIP (Trabajo)</button>
-                        <button class="tab-btn" data-tab="02_SHARED">02_SHARED (Compartido)</button>
-                        <button class="tab-btn" data-tab="03_PUBLISHED">03_PUBLISHED (Publicado)</button>
-                        <button class="tab-btn" data-tab="04_ARCHIVED">04_ARCHIVED (Archivado)</button>
+                        <button class="tab-btn active" data-tab="01_WIP">01_WIP (Trabajo) <small id="countTabWip"></small></button>
+                        <button class="tab-btn" data-tab="02_SHARED">02_SHARED (Compartido) <small id="countTabShared"></small></button>
+                        <button class="tab-btn" data-tab="03_PUBLISHED">03_PUBLISHED (Publicado) <small id="countTabPublished"></small></button>
+                        <button class="tab-btn" data-tab="04_ARCHIVED">04_ARCHIVED (Archivado) <small id="countTabArchived"></small></button>
                     </div>
 
                     <!-- BARRA DINÁMICA DE SUBCARPETAS (JERARQUÍA ISO 19650) -->
-                    <div id="subcarpetas-bar" class="card" style="display: none; padding: 8px 12px; margin-bottom: 12px; background: rgba(30, 41, 59, 0.6); border: 1px solid #334155; gap: 8px; flex-wrap: wrap; align-items: center;"></div>
+                    <div id="subcarpetas-bar" class="card" style="display: none; padding: 8px 12px; margin-bottom: 4px; background: rgba(30, 41, 59, 0.6); border: 1px solid #334155; gap: 8px; flex-wrap: wrap; align-items: center;"></div>
+
+                    <!-- BUSCADOR RÁPIDO EN TABLA -->
+                    <div class="card" style="padding: 8px 12px; display: flex; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.7);">
+                        <span style="font-size: 0.85rem;">🔍</span>
+                        <input type="text" id="filesSearchInput" oninput="filtrarTablaEntregablesLocal()" placeholder="Filtrar entregables por nombre ISO, disciplina (ARQ, EST, MEP) o estado (S0, S1, A1)..." style="width: 100%; background: transparent; border: none; color: #fff; font-size: 0.78rem;">
+                    </div>
 
                     <!-- REVISIÓN Y APROBACIÓN DE ENTREGABLES (EXCLUSIVO CLIENTE) -->
                     <div id="clientApprovalCard" class="card" style="display: none; border-left: 4px solid var(--accent-copper); background: rgba(217, 119, 6, 0.05); margin-bottom: 1rem;">
@@ -481,7 +207,6 @@
 
                     <!-- TABLA PRINCIPAL DE ENTREGABLES -->
                     <div class="card table-card scrollable-panel">
-                        <!-- BARRA DE ACCIÓN POR LOTE (BATCH PROMOTION) -->
                         <div id="batchActionsBar" style="display: none; padding: 8px 12px; margin-bottom: 8px; background: #0b1120; border: 1px solid var(--accent-copper, #d97706); border-radius: 6px; align-items: center; justify-content: space-between;"></div>
 
                         <table id="filesTable">
@@ -517,9 +242,15 @@
                         </div>
                     </div>
 
-                    <!-- BITÁCORA ISO 19650 -->
+                    <!-- BITÁCORA ISO 19650 CON EXPORTACIÓN PDF Y VISTA COMPLETA (v2.8) -->
                     <div id="auditLogCard" class="card monitoring-panel">
-                        <h4 style="color: #38bdf8; margin-bottom: 8px;">🕒 Bitácora de Eventos (ISO 19650)</h4>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
+                            <h4 style="color: #38bdf8; margin: 0;">🕒 Bitácora de Eventos (ISO 19650)</h4>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" onclick="abrirModalHistorialCompleto()" class="btn-secondary" style="font-size: 0.68rem; padding: 3px 8px; border-color: #475569;" title="Ver historial completo de eventos">⤢ Historial</button>
+                                <button type="button" id="btnExportBitacoraPdf" onclick="exportarBitacoraManualPDF()" class="btn-secondary" style="display: none; font-size: 0.68rem; padding: 3px 8px; border-color: #38bdf8; color: #38bdf8;" title="Generar y custodiar Certificado PDF + CSV en Drive">📥 Exportar PDF</button>
+                            </div>
+                        </div>
                         <div id="activityTimeline" class="audit-content scrollable-panel"></div>
                     </div>
                 </div>
@@ -530,11 +261,22 @@
         <footer class="cde-footer">
             <span class="cde-footer-line">Plataforma desarrollada por InnovArqZ Soluciones Integrales S.A.S. &copy; 2026.</span>
             <span class="cde-footer-sep">&bull;</span>
-            <span class="cde-footer-line">Todos los derechos reservados &bull; CDE ISO 19650.</span>
+            <span class="cde-footer-line">Todos los derechos reservados &bull; CDE ISO 19650 v2.8.</span>
         </footer>
     </div>
 
-    <!-- MODAL DE FIRMA Y FORMALIZACIÓN DEL ACTA DE RECIBO (EXCLUSIVO CLIENTE V2.5) -->
+    <!-- MODAL HISTORIAL COMPLETO DE BITÁCORA (v2.8) -->
+    <div id="fullBitacoraModal" class="modal-hidden" onclick="if(event.target===this) closeFullBitacoraModal();">
+        <div class="modal-content card" style="max-width: 920px; width: 95vw; max-height: 88vh; display: flex; flex-direction: column;" onclick="event.stopPropagation();">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 10px;">
+                <h3 id="fullBitacoraModalTitle" style="color: #38bdf8; margin: 0;">🕒 Historial Completo de Auditoría</h3>
+                <button type="button" onclick="closeFullBitacoraModal()" style="background:none; border:none; color:#94a3b8; font-size:1.1rem; cursor:pointer;">✕</button>
+            </div>
+            <div id="fullBitacoraListContainer" style="overflow-y: auto; flex: 1;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE FIRMA Y FORMALIZACIÓN DEL ACTA DE RECIBO (EXCLUSIVO CLIENTE) -->
     <div id="clientSignatureModal" class="modal-hidden">
         <div class="modal-content card" style="max-width: 560px; z-index: 100000;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px;">
@@ -598,7 +340,6 @@
 
             <div class="upload-modal-body">
                 <form id="uploadForm" style="display:flex; flex-direction:column; gap:10px;">
-                    <!-- 1. ORIGEN DEL ARCHIVO -->
                     <div style="background:#0f172a; padding:10px 12px; border-radius:6px; border:1px solid #334155;">
                         <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold; display:block; margin-bottom:6px;">1. ORIGEN DEL ARCHIVO</span>
                         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
@@ -635,7 +376,6 @@
                         </div>
                     </div>
 
-                    <!-- 2. SELECTORES PARAMÉTRICOS ASISTIDOS (ISO 19650) -->
                     <div style="background:#0f172a; padding:10px 12px; border-radius:6px; border:1px solid #334155;">
                         <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold; display:block; margin-bottom:6px;">2. NOMENCLATURA ASISTIDA (6 CAMPOS)</span>
                         <div class="grid-iso-params">
@@ -724,7 +464,6 @@
                             </div>
                         </div>
 
-                        <!-- Previsualización en Vivo y Alerta de Inconsistencia -->
                         <div style="margin-top:10px; background:#0b1120; border:1px solid #1e293b; padding:8px 10px; border-radius:6px;">
                             <div style="font-size:0.72rem; color:#94a3b8; margin-bottom:2px;">Vista Previa del Nombre Normalizado:</div>
                             <div id="isoLivePreviewText" style="font-size:0.82rem; color:#f8fafc; font-weight:bold; word-break:break-all;">PRY_INNO_ZZ_PL_ARQ_S0-01.pdf</div>
@@ -741,7 +480,6 @@
                     </div>
                 </form>
 
-                <!-- 3. BANDEJA DE COLA DE ENTREGA TÉCNICA (LOTE) -->
                 <div style="background:#0f172a; padding:10px 12px; border-radius:6px; border:1px solid #334155; flex-grow:1; display:flex; flex-direction:column;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <span style="font-size:0.78rem; color:#f8fafc; font-weight:bold;">📦 Cola de Entrega Técnica (<span id="queueCountBadge" style="color:#d97706;">0</span> entregables)</span>
@@ -755,7 +493,6 @@
                 </div>
             </div>
 
-            <!-- Acciones Finales -->
             <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #334155; padding-top:10px; margin-top:10px;">
                 <button type="button" class="btn-secondary" onclick="closeUploadModal()">Cancelar</button>
                 <button type="button" class="btn-primary" id="btnSubmitBatchUpload" disabled onclick="ejecutarSubidaLoteConsolidada()">🚀 Confirmar y Cargar Lote (0)</button>
@@ -796,46 +533,34 @@
             </div>
             
             <div id="viewerContainer" class="viewer-display-area" style="position: relative;">
-                <!-- 1. Iframe para PDF y Videos -->
                 <div id="iframeScalerWrapper" class="iframe-scaler-wrapper" style="display: none;">
                     <iframe id="modalViewerFrame" src="about:blank" frameborder="0" allow="autoplay; fullscreen"></iframe>
                 </div>
 
-                <!-- 2. Visor de Imágenes -->
                 <div id="imageViewerWrapper" class="viewer-item image-zoom-wrapper" style="display: none;">
                     <img id="modalImageViewer" src="" alt="Previsualización Render / Imagen" draggable="false">
                 </div>
 
-                <!-- 3. Visor BIM 3D (IFC) -->
                 <div id="modalIfcContainer" class="viewer-item" style="display: none; position: relative; width: 100%; height: 100%; overflow: hidden; cursor: default;">
-                    
-                    <!-- BOTONERA PRINCIPAL CON DISPARADOR DE CAPTURA VISIBLE (PC, TABLET Y MÓVIL) -->
                     <div id="ifcMainToolbar" style="position: absolute; top: 12px; right: 12px; z-index: 50; display: flex; align-items: center; gap: 8px; user-select: none;">
-                        <!-- 1. Menú Desplegable -->
                         <button type="button" id="btnToggleToolMenu" onclick="alternarMenuHerramientasIFC(event)" title="Menú de Herramientas 3D" style="height: 36px; padding: 0 12px; font-size: 0.8rem; background: #0f172a; color: #38bdf8; border: 1px solid #38bdf8; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.5);">
                             🛠️ <span class="btn-toolbar-text">Herramientas ▾</span>
                         </button>
 
-                        <!-- 2. Botón Directo para Tomar Captura de Pantalla -->
                         <button type="button" id="btnDispararCaptura" onclick="agregarCapturaABandejaIFC()" title="Tomar captura de pantalla de la vista actual" style="height: 36px; padding: 0 12px; font-size: 0.8rem; background: #0f172a; color: #10b981; border: 1px solid #10b981; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.5);">
                             📸 <span class="btn-toolbar-text">Capturar</span>
                         </button>
 
-                        <!-- 3. Bandeja / Carrito de Capturas Tomadas -->
                         <button type="button" id="btnBandejaCapturas" onclick="event.stopPropagation(); abrirModalCapturasConsolidadas();" title="Bandeja de incidencias y reporte PDF" style="height: 36px; padding: 0 12px; font-size: 0.78rem; font-weight: bold; background: var(--accent-copper, #d97706); color: #fff; border: 1px solid rgba(255,255,255,0.4); border-radius: 20px; cursor: pointer; display: none; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
                             📋 <span class="btn-toolbar-text">Observación</span> (<span id="trayCounter">0</span>)
                         </button>
 
-                        <!-- 4. Encuadre / Centrar -->
                         <button type="button" onclick="ajustarVistaModeloIFC()" title="Ajustar y Centrar Modelo (Zoom Extensión)" style="width: 36px; height: 36px; font-size: 0.95rem; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
                             🎯
                         </button>
                     </div>
 
-                    <!-- MENÚ DESPLEGABLE CATEGORIZADO POR FAMILIAS (ESTILO APLICACIÓN ESCRITORIO) -->
                     <div id="ifcToolsDropdownMenu" style="position: absolute; top: 54px; right: 12px; z-index: 55; display: none; background: rgba(15, 23, 42, 0.98); border: 1px solid #334155; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.6); backdrop-filter: blur(8px); width: 230px; padding: 6px 0; user-select: none;">
-                        
-                        <!-- Categoría Vistas -->
                         <div style="padding: 4px 12px; font-size: 0.68rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Vistas y Proyección</div>
                         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 10px;">
                             <button type="button" class="btn-subtool" onclick="ejecutarHerramientaIFC('ISO')" title="Isométrica">🧭 Iso</button>
@@ -848,7 +573,6 @@
 
                         <div style="height: 1px; background: #334155; margin: 6px 0;"></div>
 
-                        <!-- Categoría Análisis y Diagnóstico -->
                         <div style="padding: 4px 12px; font-size: 0.68rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Análisis y Diagnóstico</div>
                         <div class="menu-tool-row" onclick="ejecutarHerramientaIFC('CORTE')">
                             <span>✂️ Caja de Sección / Cortes</span>
@@ -865,7 +589,6 @@
 
                         <div style="height: 1px; background: #334155; margin: 6px 0;"></div>
 
-                        <!-- Categoría Entorno y Navegación -->
                         <div style="padding: 4px 12px; font-size: 0.68rem; font-weight: bold; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Entorno y Recorrido</div>
                         <div class="menu-tool-row" onclick="ejecutarHerramientaIFC('CAMINAR')">
                             <span>🚶 Modo Caminar en Primera Persona</span>
@@ -878,13 +601,11 @@
                         </div>
                     </div>
 
-                    <!-- BARRA DE GUÍA CONTEXTUAL INFERIOR (ESTADO E INSTRUCCIONES) -->
                     <div id="ifcContextGuideBar" style="position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 25; background: rgba(15, 23, 42, 0.94); border: 1px solid #334155; padding: 6px 16px; border-radius: 20px; font-size: 0.74rem; color: #cbd5e1; display: none; align-items: center; gap: 12px; backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0,0,0,0.5); white-space: nowrap;">
                         <span id="ifcGuideText">Instrucción activa...</span>
                         <button type="button" id="btnCancelActiveTool" onclick="cancelarHerramientaActiva()" style="background: #ef4444; color: #fff; border: none; border-radius: 12px; padding: 2px 8px; font-size: 0.68rem; cursor: pointer; font-weight: bold;">✕ Salir</button>
                     </div>
 
-                    <!-- Menú Contextual Personalizado BIM (Clic Derecho) -->
                     <div id="ifcContextMenu">
                         <div class="ifc-context-item" onclick="agregarCapturaABandejaIFC()">📸 Tomar Captura de Pantalla</div>
                         <div class="ifc-context-item" onclick="ajustarVistaModeloIFC()">🎯 Encuadrar Todo (Zoom Extensión)</div>
@@ -893,12 +614,7 @@
                         <div class="ifc-context-item" onclick="restablecerVisibilidadIFC()">🔄 Mostrar Todo</div>
                     </div>
 
-                    <!-- =========================================================================
-                         BANDEJA LATERAL ACOPLABLE Y ACORDEÓN ("DOCKING TRAY" ESTILO SKETCHUP)
-                         ========================================================================= -->
                     <div id="ifcSideTray" class="ifc-side-tray">
-                        
-                        <!-- 1. Tarjeta: Propiedades del Elemento Seleccionado -->
                         <div id="ifcPropertyCard" class="ifc-tray-card" style="border-left: 3px solid var(--accent-copper, #d97706);">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: var(--accent-copper, #d97706);">
@@ -915,7 +631,6 @@
                             </div>
                         </div>
 
-                        <!-- 2. Tarjeta: Filtros y Visibilidad BIM -->
                         <div id="ifcVisibilityCard" class="ifc-tray-card" style="border-left: 3px solid #38bdf8;">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: #38bdf8;">
@@ -948,7 +663,6 @@
                             </div>
                         </div>
 
-                        <!-- 3. Tarjeta: Herramienta de Medición 3D -->
                         <div id="ifcMeasureCard" class="ifc-tray-card" style="border-left: 3px solid #fbbf24;">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: #fbbf24;">
@@ -972,7 +686,6 @@
                             </div>
                         </div>
 
-                        <!-- 4. Tarjeta: Caja de Sección / Cortes -->
                         <div id="ifcSectionToolPanel" class="ifc-tray-card" style="border-left: 3px solid #38bdf8;">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: #38bdf8;">
@@ -998,7 +711,6 @@
                             </div>
                         </div>
 
-                        <!-- 5. Tarjeta: Árbol de Pisos y Niveles -->
                         <div id="ifcLevelsCard" class="ifc-tray-card" style="border-left: 3px solid #10b981;">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: #10b981;">
@@ -1015,30 +727,23 @@
                                 </div>
                             </div>
                         </div>
-
                     </div>
-                    <!-- Fin #ifcSideTray -->
-
                 </div>
 
-                <!-- 4. Overlay de Arrastre -->
                 <div id="dragCaptureOverlay" class="drag-capture-overlay" style="display: none;"></div>
 
-                <!-- 5. Controles Flotantes de Zoom Universal -->
                 <div id="viewerFloatingZoomControls" class="viewer-floating-zoom" style="display: none;">
                     <button type="button" onclick="zoomActiveElement(0.25)" title="Acercar">+</button>
                     <button type="button" onclick="zoomActiveElement(-0.25)" title="Alejar">−</button>
                     <button type="button" onclick="resetActiveZoom()" title="Restablecer">↺</button>
                 </div>
 
-                <!-- Indicador de Carga -->
                 <div id="viewerLoadingIndicator" class="viewer-loading-banner" style="display: none;">
                     <div style="margin-bottom: 6px;">⏳ Cargando entregable...</div>
                     <small style="color: #94a3b8; font-weight: normal;">(Espere un momento)</small>
                 </div>
             </div>
 
-            <!-- JOYSTICK TÁCTIL VIRTUAL EXTRAÍDO DEL CONTEXTO WEBGL (HIJO DIRECTO DEL MODAL) -->
             <div id="walkTouchContainer" class="walk-touch-container">
                 <button type="button" class="btn-exit-walk" onclick="desactivarModoCaminar()" style="margin-bottom: 6px; padding: 4px 12px; font-size: 0.75rem;">✕ Salir</button>
                 <button type="button" class="walk-btn-dir" id="btnWalkForward">▲</button>
@@ -1126,6 +831,10 @@
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <!-- MÓDULOS DE VISORES, DOCUMENTOS Y NÚCLEO CDE (v2.8) -->
+    <script src="viewers/viewer-ifc.js?v=2.8"></script>
+    <script src="viewers/viewer-manager.js?v=2.8"></script>
+    <script src="documents/acta-generator.js?v=2.8"></script>
+    <script src="app.js?v=2.8"></script>
 </body>
 </html>
