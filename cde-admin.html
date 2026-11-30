@@ -491,15 +491,15 @@
         btn.innerText = "Verificando credenciales directivas...";
 
         try {
-            // Pre-verificación de rol directivo antes de solicitar el token
-            const { data: userCheck } = await supabaseClient
+            // Pre-verificación usando solo columnas reales de la tabla usuarios
+            const { data: userCheck, error: errCheck } = await supabaseClient
                 .from("usuarios")
-                .select("email, cargo, activo")
+                .select("email, cargo")
                 .eq("email", email)
                 .single();
 
-            if (!userCheck || userCheck.activo === false) {
-                throw new Error("El correo ingresado no está registrado o se encuentra inactivo en el CDE.");
+            if (errCheck || !userCheck) {
+                throw new Error("El correo ingresado no está registrado en el directorio del CDE.");
             }
             if (!esRolDirectivoAutorizado(userCheck)) {
                 throw new Error("Acceso denegado: Este módulo es exclusivo para Dirección General, BIM Manager o SuperAdmin.");
@@ -675,8 +675,7 @@
                         nombre_completo: nombre,
                         email: email,
                         empresa: empresa,
-                        cargo: rol,
-                        activo: true
+                        cargo: rol
                     }])
                     .select();
                 if (errUser) throw errUser;
@@ -688,14 +687,12 @@
                     .update({
                         nombre_completo: nombre,
                         empresa: empresa,
-                        cargo: rol,
-                        activo: true
+                        cargo: rol
                     })
                     .eq('id', usuarioData.id);
             }
 
             mostrarProgresoAdmin(80, "Asignando matriz de permisos ISO 19650 al proyecto...");
-            // Verificar si ya existe asignación para evitar duplicados
             const { data: permExistente } = await supabaseClient
                 .from('permisos_proyecto')
                 .select('id')
