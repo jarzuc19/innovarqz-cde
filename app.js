@@ -864,6 +864,12 @@ function cerrarCualquierModalAbierto(triggerHistoryBack = true) {
         seCerro = true;
     }
 
+    const editBepM = document.getElementById("editBepTidpModal");
+    if (editBepM && (editBepM.style.display === "flex" || editBepM.classList.contains("modal-overlay"))) {
+        if (window.TidpKpiEngine) window.TidpKpiEngine.cerrarModalEditarBepTidp(false);
+        seCerro = true;
+    }
+
     const ocCreateM = document.getElementById("changeOrderCreateModal");
     if (ocCreateM && (ocCreateM.style.display === "flex" || ocCreateM.classList.contains("modal-overlay"))) {
         if (window.TidpKpiEngine) window.TidpKpiEngine.cerrarModalNuevaOrdenCambio(false);
