@@ -2,7 +2,7 @@
  * ============================================================================
  * MOTOR DE CRONOGRAMA TIDP, KPIs EN VIVO Y ÓRDENES DE CAMBIO (OC) - ISO 19650
  * Archivo: modules/tidp-kpi-engine.js
- * Versión: 3.0 - InnovArqZ Soluciones Integrales S.A.S.
+ * Versión: 3.0.1 (Fix scope global de variables CDE) - InnovArqZ S.A.S.
  * ============================================================================
  */
 
@@ -17,10 +17,29 @@
     let isDrawingOcSig = false;
     let hasDrawnOcSig = false;
     let activeOcPendingApproval = null;
+    let editTidpDraftRows = [];
+
+    // Helpers seguros para leer variables de nivel superior de app.js
+    function getDb() {
+        return typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
+    }
+    function getWebhook() {
+        return typeof WEBHOOK_APPS_SCRIPT !== "undefined" ? WEBHOOK_APPS_SCRIPT : window.WEBHOOK_APPS_SCRIPT;
+    }
+    function getUser() {
+        return typeof currentUser !== "undefined" ? currentUser : window.currentUser;
+    }
+    function getProjectId() {
+        return typeof activeProjectId !== "undefined" ? activeProjectId : window.activeProjectId;
+    }
+    function getProjectCode() {
+        return typeof activeProjectCode !== "undefined" ? activeProjectCode : window.activeProjectCode;
+    }
 
     function esDirectivoCDE() {
-        if (!window.currentUser || !window.currentUser.cargo) return false;
-        const c = window.currentUser.cargo;
+        const u = getUser();
+        if (!u || !u.cargo) return false;
+        const c = u.cargo;
         return c.includes("SUPER_ADMIN") || c.includes("Director General") || c.includes("BIM Manager");
     }
 
@@ -45,16 +64,23 @@
     // =========================================================================
     async function cargarYRenderizarTableroTidpKpi() {
         const container = document.getElementById("tidpKpiDashboardContainer");
-        if (!container || !window.activeProjectId) return;
+        const proyId = getProjectId();
+        const db = getDb();
+
+        if (!container) return;
+        if (!proyId || !db) {
+            container.innerHTML = `<div style="padding:16px; text-align:center; color:#94a3b8; font-size:0.82rem;">Seleccione un proyecto activo en el menú superior para visualizar su BEP, cronograma TIDP y KPIs.</div>`;
+            return;
+        }
 
         container.innerHTML = `<div style="padding:16px; text-align:center; color:#94a3b8; font-size:0.82rem;">⏳ Analizando cumplimiento contractual BEP / TIDP y bitácora...</div>`;
 
         try {
             const [resBep, resMil, resOc, resLogs] = await Promise.all([
-                window.supabaseClient.from("project_bep").select("*").eq("proyecto_id", window.activeProjectId).maybeSingle(),
-                window.supabaseClient.from("project_milestones").select("*").eq("proyecto_id", window.activeProjectId).order("fecha_pactada", { ascending: true }),
-                window.supabaseClient.from("project_change_orders").select("*").eq("proyecto_id", window.activeProjectId).order("creado_en", { ascending: false }),
-                window.supabaseClient.from("audit_logs").select("*").eq("proyecto_id", window.activeProjectId).eq("activo", true).order("id", { ascending: false })
+                db.from("project_bep").select("*").eq("proyecto_id", proyId).maybeSingle(),
+                db.from("project_milestones").select("*").eq("proyecto_id", proyId).order("fecha_pactada", { ascending: true }),
+                db.from("project_change_orders").select("*").eq("proyecto_id", proyId).order("creado_en", { ascending: false }),
+                db.from("audit_logs").select("*").eq("proyecto_id", proyId).eq("activo", true).order("id", { ascending: false })
             ]);
 
             cachedBep = resBep.data || null;
@@ -62,7 +88,6 @@
             cachedChangeOrders = resOc.data || [];
             const logsActivos = resLogs.data || [];
 
-            // Filtrar entregables reales (excluyendo eventos administrativos internos)
             const entregablesReales = logsActivos.filter(f => {
                 const nom = f.archivo_nombre || "";
                 if (nom.includes("_OLD_") || nom.includes("_RETIRED_") || f.estado_destino === "04_ARCHIVED") return false;
@@ -77,7 +102,6 @@
                 return true;
             });
 
-            // Evaluar cada hito contra los entregables activos
             const hoy = obtenerHoyIso();
             const raicesProgramadasSet = new Set();
             let cumplidosCount = 0;
@@ -93,7 +117,6 @@
                 if (!statsDisciplina[disc]) statsDisciplina[disc] = { total: 0, cumplidos: 0 };
                 statsDisciplina[disc].total++;
 
-                // Buscar coincidencias por los primeros 5 campos ISO
                 const coincidencias = entregablesReales.filter(f => {
                     const p = (f.archivo_nombre || "").split("_");
                     if (p.length < 6) return false;
@@ -158,7 +181,6 @@
                 };
             });
 
-            // Calcular entregables adicionales fuera del TIDP
             const adicionalesNoProgramados = entregablesReales.filter(f => {
                 const p = (f.archivo_nombre || "").split("_");
                 if (p.length < 6) return false;
@@ -201,12 +223,12 @@
         adicionalesCount
     }) {
         const esAdmin = esDirectivoCDE();
-        const esCliente = window.currentUser && window.currentUser.cargo === "CLIENTE";
+        const u = getUser();
+        const esCliente = u && u.cargo === "CLIENTE";
         const ocPendiente = changeOrders.find(o => o.estado === "PENDIENTE");
 
         let html = "";
 
-        // ALERTA DE ORDEN DE CAMBIO PENDIENTE DE FIRMA PARA EL CLIENTE
         if (ocPendiente && (esCliente || esAdmin)) {
             html += `
                 <div style="background:rgba(217, 119, 6, 0.12); border:1px solid #d97706; border-left:4px solid #d97706; border-radius:8px; padding:12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -216,13 +238,12 @@
                         <small style="color:#cbd5e1;">Impacto Plazo: <strong>+${ocPendiente.dias_adicionales} días</strong> | Ajuste Económico: <strong>$ ${Number(ocPendiente.valor_adicional || 0).toLocaleString("es-CO")} COP</strong></small>
                     </div>
                     <div>
-                        ${esCliente || esAdmin ? `<button type="button" class="btn-primary" style="background:#10b981; font-size:0.76rem;" onclick="TidpKpiEngine.abrirModalFirmaOrdenCambio('${ocPendiente.id}')">✍️ Revisar y Firmar ${ocPendiente.numero_oc}</button>` : ''}
+                        <button type="button" class="btn-primary" style="background:#10b981; font-size:0.76rem;" onclick="TidpKpiEngine.abrirModalFirmaOrdenCambio('${ocPendiente.id}')">✍️ Revisar y Firmar ${ocPendiente.numero_oc}</button>
                     </div>
                 </div>
             `;
         }
 
-        // TARJETAS DE KPIs CONTRACTUALES
         html += `
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:12px;">
                 <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px;">
@@ -248,7 +269,6 @@
             </div>
         `;
 
-        // BARRAS DE AVANCE POR DISCIPLINA + BOTONES DE GOBERNANZA BEP / OC
         let barrasDiscHtml = "";
         Object.keys(statsDisciplina).forEach(disc => {
             const st = statsDisciplina[disc];
@@ -282,7 +302,6 @@
             </div>
         `;
 
-        // TABLA MAESTRA DE HITOS TIDP
         html += `
             <div style="overflow-x:auto; border:1px solid #334155; border-radius:8px; background:#0b1120; margin-bottom:12px;">
                 <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
@@ -301,7 +320,7 @@
         `;
 
         if (hitosEvaluados.length === 0) {
-            html += `<tr><td colspan="7" style="padding:14px; text-align:center; color:#64748b;">Este proyecto aún no tiene hitos TIDP configurados.</td></tr>`;
+            html += `<tr><td colspan="7" style="padding:14px; text-align:center; color:#64748b;">Este proyecto aún no tiene hitos TIDP configurados. Pulse "⚙️ Editar BEP / TIDP" para crearlos.</td></tr>`;
         } else {
             hitosEvaluados.forEach(h => {
                 const reprogramadoBadge = (h.fecha_pactada_original && h.fecha_pactada !== h.fecha_pactada_original)
@@ -322,7 +341,6 @@
         }
         html += `</tbody></table></div>`;
 
-        // HISTORIAL DE ÓRDENES DE CAMBIO (SI EXISTEN)
         if (changeOrders.length > 0) {
             html += `
                 <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px 12px;">
@@ -368,9 +386,9 @@
     // 2. CREACIÓN DE ORDEN DE CAMBIO (DIRECTOR / BIM MANAGER)
     // =========================================================================
     function abrirModalNuevaOrdenCambio() {
-        if (!window.activeProjectId) return;
-        if (typeof window.registrarAperturaModalEnHistorial === "function") {
-            window.registrarAperturaModalEnHistorial("changeOrderCreateModal");
+        if (!getProjectId()) return;
+        if (typeof registrarAperturaModalEnHistorial === "function") {
+            registrarAperturaModalEnHistorial("changeOrderCreateModal");
         }
 
         const nextNum = String(cachedChangeOrders.length + 1).padStart(2, "0");
@@ -403,7 +421,7 @@
     function agregarFilaEntregableOC() {
         const tbody = document.getElementById("ocNewMilestonesBody");
         if (!tbody) return;
-        const codigo = window.activeProjectCode || "PRY2026-001";
+        const codigo = getProjectCode() || "PRY2026-001";
         const fechaDef = sumarDiasFecha(obtenerHoyIso(), 10);
 
         const tr = document.createElement("tr");
@@ -420,6 +438,10 @@
 
     async function guardarNuevaOrdenCambio(e) {
         if (e) e.preventDefault();
+        const proyId = getProjectId();
+        const proyCode = getProjectCode();
+        const db = getDb();
+
         const numeroOc = document.getElementById("ocNumeroInput")?.value.trim() || "OC-01";
         const titulo = document.getElementById("ocTituloInput")?.value.trim() || "";
         const justificacion = document.getElementById("ocJustificacionInput")?.value.trim() || "";
@@ -432,15 +454,15 @@
             return;
         }
 
-        if (typeof window.mostrarProgresoCircular === "function") {
-            window.mostrarProgresoCircular(40, `Registrando Orden de Cambio ${numeroOc}...`);
+        if (typeof mostrarProgresoCircular === "function") {
+            mostrarProgresoCircular(40, `Registrando Orden de Cambio ${numeroOc}...`);
         }
 
         try {
-            const { data: ocInserted, error: errOc } = await window.supabaseClient
+            const { data: ocInserted, error: errOc } = await db
                 .from("project_change_orders")
                 .insert([{
-                    proyecto_id: window.activeProjectId,
+                    proyecto_id: proyId,
                     numero_oc: numeroOc,
                     titulo: titulo,
                     justificacion_tecnica: justificacion,
@@ -453,7 +475,6 @@
 
             if (errOc) throw errOc;
 
-            // Registrar nuevos entregables vinculados a esta OC (quedan en PAUSADO_OC hasta firma)
             const filasDom = document.querySelectorAll("#ocNewMilestonesBody tr");
             const nuevosHitos = [];
             filasDom.forEach(tr => {
@@ -464,7 +485,7 @@
                 if (raiz) {
                     const p = raiz.split("_");
                     nuevosHitos.push({
-                        proyecto_id: window.activeProjectId,
+                        proyecto_id: proyId,
                         orden_cambio_id: ocInserted.id,
                         fase_hito: `${numeroOc}: ${fase}`,
                         descripcion_entregable: desc,
@@ -479,20 +500,19 @@
             });
 
             if (nuevosHitos.length > 0) {
-                await window.supabaseClient.from("project_milestones").insert(nuevosHitos);
+                await db.from("project_milestones").insert(nuevosHitos);
             }
 
             if (pausarHitos) {
-                await window.supabaseClient
+                await db
                     .from("project_milestones")
                     .update({ estado_manual: "PAUSADO_OC" })
-                    .eq("proyecto_id", window.activeProjectId)
+                    .eq("proyecto_id", proyId)
                     .eq("estado_manual", "AUTO");
             }
 
-            // Registrar evento en bitácora
-            await window.supabaseClient.from("audit_logs").insert([{
-                proyecto_id: window.activeProjectId,
+            await db.from("audit_logs").insert([{
+                proyecto_id: proyId,
                 archivo_nombre: `NOTA_TECNICA_ORDEN_CAMBIO_${numeroOc}`,
                 estado_origen: "02_SHARED",
                 estado_destino: "03_PUBLISHED",
@@ -501,20 +521,20 @@
                 activo: true
             }]);
 
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(100, "Orden de Cambio emitida");
-                setTimeout(window.ocultarProgresoCircular, 250);
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(100, "Orden de Cambio emitida");
+                setTimeout(ocultarProgresoCircular, 250);
             }
 
             try {
-                await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                await fetch(getWebhook(), {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     body: JSON.stringify({
                         accion: "NOTIFICAR_ORDEN_CAMBIO",
                         evento: "EMITIDA",
-                        proyecto_id: window.activeProjectId,
-                        codigo_proyecto: window.activeProjectCode,
+                        proyecto_id: proyId,
+                        codigo_proyecto: proyCode,
                         numero_oc: numeroOc,
                         titulo: titulo,
                         justificacion: justificacion,
@@ -527,9 +547,9 @@
             cerrarModalNuevaOrdenCambio();
             alert(`✅ Orden de Cambio ${numeroOc} emitida. El cliente ya puede revisarla y firmarla desde la pestaña "📅 Hitos TIDP & KPIs".`);
             await cargarYRenderizarTableroTidpKpi();
-            if (typeof window.cargarTimelineActividad === "function") window.cargarTimelineActividad();
+            if (typeof cargarTimelineActividad === "function") cargarTimelineActividad();
         } catch (err) {
-            if (typeof window.ocultarProgresoCircular === "function") window.ocultarProgresoCircular();
+            if (typeof ocultarProgresoCircular === "function") ocultarProgresoCircular();
             alert("⚠️ Error al emitir Orden de Cambio: " + err.message);
         }
     }
@@ -584,8 +604,8 @@
         if (!ocObj) return;
         activeOcPendingApproval = ocObj;
 
-        if (typeof window.registrarAperturaModalEnHistorial === "function") {
-            window.registrarAperturaModalEnHistorial("changeOrderSignModal");
+        if (typeof registrarAperturaModalEnHistorial === "function") {
+            registrarAperturaModalEnHistorial("changeOrderSignModal");
         }
 
         const summaryBox = document.getElementById("ocSignSummaryBox");
@@ -600,8 +620,9 @@
             `;
         }
 
+        const u = getUser();
         const signerInput = document.getElementById("ocSignerNameInput");
-        if (signerInput && window.currentUser) signerInput.value = window.currentUser.nombre_completo || "";
+        if (signerInput && u) signerInput.value = u.nombre_completo || "";
 
         const modal = document.getElementById("changeOrderSignModal");
         if (modal) {
@@ -628,6 +649,11 @@
         if (e) e.preventDefault();
         if (!activeOcPendingApproval) return;
 
+        const proyId = getProjectId();
+        const proyCode = getProjectCode();
+        const db = getDb();
+        const u = getUser();
+
         const nombreFirmante = document.getElementById("ocSignerNameInput")?.value.trim() || "";
         const docFirmante = document.getElementById("ocSignerDocInput")?.value.trim() || "";
         const cargoFirmante = document.getElementById("ocSignerRoleInput")?.value.trim() || "Propietario / Contratante";
@@ -644,21 +670,21 @@
         if (!confirm(`¿Confirma aprobar y firmar digitalmente la ${activeOcPendingApproval.numero_oc}?`)) return;
 
         try {
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(25, `1/3 Compilando PDF oficial ${activeOcPendingApproval.numero_oc}...`);
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(25, `1/3 Compilando PDF oficial ${activeOcPendingApproval.numero_oc}...`);
             }
 
             const sigDataUrl = ocSignatureCanvas.toDataURL("image/png");
             const hitosDeEstaOc = cachedMilestones.filter(m => m.orden_cambio_id === activeOcPendingApproval.id);
 
-            const { data: proyInfo } = await window.supabaseClient
+            const { data: proyInfo } = await db
                 .from("proyectos")
                 .select("*")
-                .eq("id", window.activeProjectId)
+                .eq("id", proyId)
                 .single();
 
             const ocPdf = await window.OcGenerator.generarDocumentoOrdenCambio({
-                proyecto: proyInfo || { codigo_proyecto: window.activeProjectCode },
+                proyecto: proyInfo || { codigo_proyecto: proyCode },
                 bep: cachedBep || { version_bep: "A1" },
                 oc: activeOcPendingApproval,
                 hitosNuevos: hitosDeEstaOc,
@@ -668,12 +694,11 @@
                     cargo: cargoFirmante,
                     signaturePng: sigDataUrl
                 },
-                director: window.currentUser || {}
+                director: u || {}
             });
 
-            // Recalibrar fechas en project_milestones (+dias_adicionales) y reactivar hitos pausados
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(55, "2/3 Recalibrando cronograma TIDP y versión del BEP...");
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(55, "2/3 Recalibrando cronograma TIDP y versión del BEP...");
             }
 
             const diasSumar = parseInt(activeOcPendingApproval.dias_adicionales || 0, 10);
@@ -682,7 +707,7 @@
                     ? m.fecha_pactada
                     : sumarDiasFecha(m.fecha_pactada, diasSumar);
 
-                await window.supabaseClient
+                await db
                     .from("project_milestones")
                     .update({
                         fecha_pactada: nuevaFecha,
@@ -691,25 +716,23 @@
                     .eq("id", m.id);
             }
 
-            // Incrementar versión del BEP (A1 -> A2, A2 -> A3...)
             let nuevaVersionBep = "A2";
             if (cachedBep && cachedBep.version_bep) {
                 const numActual = parseInt(cachedBep.version_bep.replace(/[^0-9]/g, ""), 10) || 1;
                 nuevaVersionBep = `A${numActual + 1}`;
             }
 
-            // Custodiar PDF de la OC en Drive mediante IMPORTAR_LOTE (compatible 100% con Codigo.gs actual)
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(80, "3/3 Custodiando Orden de Cambio firmada en 03_PUBLISHED...");
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(80, "3/3 Custodiando Orden de Cambio firmada en 03_PUBLISHED...");
             }
 
-            const resUpload = await fetch(window.WEBHOOK_APPS_SCRIPT, {
+            const resUpload = await fetch(getWebhook(), {
                 method: "POST",
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify({
                     accion: "IMPORTAR_LOTE",
-                    proyecto_id: window.activeProjectId,
-                    codigo_proyecto: window.activeProjectCode,
+                    proyecto_id: proyId,
+                    codigo_proyecto: proyCode,
                     usuario_nombre: nombreFirmante,
                     items: [{
                         nombre_iso: ocPdf.fileName,
@@ -724,10 +747,10 @@
 
             let urlPdfOcDrive = "";
             if (dataUpload.status === "success") {
-                const { data: logOc } = await window.supabaseClient
+                const { data: logOc } = await db
                     .from("audit_logs")
                     .select("drive_file_url")
-                    .eq("proyecto_id", window.activeProjectId)
+                    .eq("proyecto_id", proyId)
                     .eq("archivo_nombre", ocPdf.fileName)
                     .order("id", { ascending: false })
                     .limit(1)
@@ -735,8 +758,7 @@
                 urlPdfOcDrive = logOc?.drive_file_url || "";
             }
 
-            // Actualizar estado de la OC a APROBADA en Supabase
-            await window.supabaseClient
+            await db
                 .from("project_change_orders")
                 .update({
                     estado: "APROBADA",
@@ -749,26 +771,26 @@
                 .eq("id", activeOcPendingApproval.id);
 
             if (cachedBep) {
-                await window.supabaseClient
+                await db
                     .from("project_bep")
                     .update({ version_bep: nuevaVersionBep, actualizado_en: new Date().toISOString() })
-                    .eq("proyecto_id", window.activeProjectId);
+                    .eq("proyecto_id", proyId);
             }
 
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(100, `¡${activeOcPendingApproval.numero_oc} aprobada y cronograma actualizado!`);
-                setTimeout(window.ocultarProgresoCircular, 300);
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(100, `¡${activeOcPendingApproval.numero_oc} aprobada y cronograma actualizado!`);
+                setTimeout(ocultarProgresoCircular, 300);
             }
 
             try {
-                await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                await fetch(getWebhook(), {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     body: JSON.stringify({
                         accion: "NOTIFICAR_ORDEN_CAMBIO",
                         evento: "APROBADA",
-                        proyecto_id: window.activeProjectId,
-                        codigo_proyecto: window.activeProjectCode,
+                        proyecto_id: proyId,
+                        codigo_proyecto: proyCode,
                         numero_oc: activeOcPendingApproval.numero_oc,
                         titulo: activeOcPendingApproval.titulo,
                         dias_adicionales: diasSumar,
@@ -780,29 +802,23 @@
 
             cerrarModalFirmaOrdenCambio();
             limpiarFirmaOC();
-            alert(`✅ ¡${activeOcPendingApproval.numero_oc} aprobada y firmada!
-• Documento custodiado en 03_PUBLISHED.
-• Cronograma TIDP recalibrado (+${diasSumar} días).
-• BEP actualizado a versión ${nuevaVersionBep}.`);
+            alert(`✅ ¡${activeOcPendingApproval.numero_oc} aprobada y firmada!\n• Documento custodiado en 03_PUBLISHED.\n• Cronograma TIDP recalibrado (+${diasSumar} días).\n• BEP actualizado a versión ${nuevaVersionBep}.`);
             await cargarYRenderizarTableroTidpKpi();
-            if (typeof window.loadFiles === "function") window.loadFiles();
-            if (typeof window.cargarTimelineActividad === "function") window.cargarTimelineActividad();
+            if (typeof loadFiles === "function") loadFiles();
+            if (typeof cargarTimelineActividad === "function") cargarTimelineActividad();
         } catch (err) {
-            if (typeof window.ocultarProgresoCircular === "function") window.ocultarProgresoCircular();
+            if (typeof ocultarProgresoCircular === "function") ocultarProgresoCircular();
             alert("⚠️ Error al aprobar Orden de Cambio: " + err.message);
         }
     }
 
-
     // =========================================================================
     // 4. EDICIÓN DIRECTA DE BEP Y CRONOGRAMA TIDP (PROYECTOS EXISTENTES - v3.0)
     // =========================================================================
-    let editTidpDraftRows = [];
-
     function abrirModalEditarBepTidp() {
-        if (!window.activeProjectId) return;
-        if (typeof window.registrarAperturaModalEnHistorial === "function") {
-            window.registrarAperturaModalEnHistorial("editBepTidpModal");
+        if (!getProjectId()) return;
+        if (typeof registrarAperturaModalEnHistorial === "function") {
+            registrarAperturaModalEnHistorial("editBepTidpModal");
         }
 
         const bep = cachedBep || {};
@@ -897,7 +913,7 @@
     }
 
     function agregarFilaEditTidp() {
-        const codigo = window.activeProjectCode || "PRY2026-001";
+        const codigo = getProjectCode() || "PRY2026-001";
         const fechaDef = sumarDiasFecha(obtenerHoyIso(), 15);
         editTidpDraftRows.push({
             id: null,
@@ -919,15 +935,19 @@
 
     async function guardarEdicionBepTidp(e) {
         if (e) e.preventDefault();
-        if (!window.activeProjectId) return;
+        const proyId = getProjectId();
+        const proyCode = getProjectCode();
+        const db = getDb();
+        const u = getUser();
+        if (!proyId) return;
 
         const btnSave = document.getElementById("btnSaveEditBepTidp");
         if (btnSave && btnSave.disabled) return;
         if (btnSave) btnSave.disabled = true;
 
         try {
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(25, "1/3 Actualizando parámetros técnicos del BEP...");
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(25, "1/3 Actualizando parámetros técnicos del BEP...");
             }
 
             const versionBep = document.getElementById("editBepVersionInput")?.value.trim().toUpperCase() || "A1";
@@ -937,7 +957,7 @@
                 .filter(Boolean);
 
             const bepPayload = {
-                proyecto_id: window.activeProjectId,
+                proyecto_id: proyId,
                 version_bep: versionBep,
                 plantilla_tipo: cachedBep?.plantilla_tipo || "Personalizado",
                 sistema_coordenadas: document.getElementById("editBepCoordenadasInput")?.value.trim() || "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
@@ -951,23 +971,21 @@
                 actualizado_en: new Date().toISOString()
             };
 
-            const { error: errBep } = await window.supabaseClient
+            const { error: errBep } = await db
                 .from("project_bep")
                 .upsert([bepPayload], { onConflict: "proyecto_id" });
             if (errBep) throw errBep;
 
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(55, "2/3 Sincronizando cronograma de hitos TIDP...");
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(55, "2/3 Sincronizando cronograma de hitos TIDP...");
             }
 
-            // Eliminar hitos que fueron quitados en la edición
             const idsConservados = new Set(editTidpDraftRows.filter(r => r.id).map(r => r.id));
             const idsAEliminar = (cachedMilestones || []).filter(m => !idsConservados.has(m.id)).map(m => m.id);
             if (idsAEliminar.length > 0) {
-                await window.supabaseClient.from("project_milestones").delete().in("id", idsAEliminar);
+                await db.from("project_milestones").delete().in("id", idsAEliminar);
             }
 
-            // Actualizar existentes e insertar nuevos
             const hitosValidos = editTidpDraftRows.filter(r => r.raiz_iso_esperada && r.fecha_pactada);
             for (const r of hitosValidos) {
                 const raizLimpia = r.raiz_iso_esperada.trim().toUpperCase();
@@ -975,7 +993,7 @@
                 const disc = partes.length >= 5 ? partes[4] : "ARQ";
 
                 if (r.id) {
-                    await window.supabaseClient
+                    await db
                         .from("project_milestones")
                         .update({
                             fase_hito: r.fase_hito.trim(),
@@ -987,10 +1005,10 @@
                         })
                         .eq("id", r.id);
                 } else {
-                    await window.supabaseClient
+                    await db
                         .from("project_milestones")
                         .insert([{
-                            proyecto_id: window.activeProjectId,
+                            proyecto_id: proyId,
                             fase_hito: r.fase_hito.trim(),
                             raiz_iso_esperada: raizLimpia,
                             descripcion_entregable: r.descripcion_entregable.trim(),
@@ -1003,16 +1021,15 @@
                 }
             }
 
-            // Recompilar PDF oficial del BEP si el checkbox está marcado
             const recompilarPdf = document.getElementById("editBepRecompilarPdfCheck")?.checked;
             if (recompilarPdf && window.BepGenerator && typeof window.BepGenerator.generarDocumentoBEP === "function") {
-                if (typeof window.mostrarProgresoCircular === "function") {
-                    window.mostrarProgresoCircular(80, "3/3 Recompilando PDF oficial del BEP en 03_PUBLISHED...");
+                if (typeof mostrarProgresoCircular === "function") {
+                    mostrarProgresoCircular(80, "3/3 Recompilando PDF oficial del BEP en 03_PUBLISHED...");
                 }
 
                 const [resProy, resPerms] = await Promise.all([
-                    window.supabaseClient.from("proyectos").select("*").eq("id", window.activeProjectId).single(),
-                    window.supabaseClient.from("permisos_proyecto").select("rol, usuarios(nombre_completo, email)").eq("proyecto_id", window.activeProjectId)
+                    db.from("proyectos").select("*").eq("id", proyId).single(),
+                    db.from("permisos_proyecto").select("rol, usuarios(nombre_completo, email)").eq("proyecto_id", proyId)
                 ]);
 
                 const participantesLista = (resPerms.data || []).map(p => ({
@@ -1022,21 +1039,21 @@
                 }));
 
                 const bepPdf = await window.BepGenerator.generarDocumentoBEP({
-                    proyecto: resProy.data || { codigo_proyecto: window.activeProjectCode },
+                    proyecto: resProy.data || { codigo_proyecto: proyCode },
                     bep: bepPayload,
                     milestones: hitosValidos,
                     participantes: participantesLista,
-                    director: window.currentUser || {}
+                    director: u || {}
                 });
 
-                const resUploadBep = await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                const resUploadBep = await fetch(getWebhook(), {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     body: JSON.stringify({
                         accion: "IMPORTAR_LOTE",
-                        proyecto_id: window.activeProjectId,
-                        codigo_proyecto: window.activeProjectCode,
-                        usuario_nombre: window.currentUser?.nombre_completo || "Director BIM",
+                        proyecto_id: proyId,
+                        codigo_proyecto: proyCode,
+                        usuario_nombre: u?.nombre_completo || "Director BIM",
                         items: [{
                             nombre_iso: bepPdf.fileName,
                             estado_destino: "03_PUBLISHED",
@@ -1048,35 +1065,35 @@
                 });
                 const dataUp = await resUploadBep.json();
                 if (dataUp.status === "success") {
-                    const { data: logBep } = await window.supabaseClient
+                    const { data: logBep } = await db
                         .from("audit_logs")
                         .select("drive_file_url")
-                        .eq("proyecto_id", window.activeProjectId)
+                        .eq("proyecto_id", proyId)
                         .eq("archivo_nombre", bepPdf.fileName)
                         .order("id", { ascending: false })
                         .limit(1)
                         .single();
                     if (logBep && logBep.drive_file_url) {
-                        await window.supabaseClient
+                        await db
                             .from("project_bep")
                             .update({ url_pdf_bep: logBep.drive_file_url })
-                            .eq("proyecto_id", window.activeProjectId);
+                            .eq("proyecto_id", proyId);
                     }
                 }
             }
 
-            if (typeof window.mostrarProgresoCircular === "function") {
-                window.mostrarProgresoCircular(100, "¡BEP y Cronograma TIDP actualizados!");
-                setTimeout(window.ocultarProgresoCircular, 280);
+            if (typeof mostrarProgresoCircular === "function") {
+                mostrarProgresoCircular(100, "¡BEP y Cronograma TIDP actualizados!");
+                setTimeout(ocultarProgresoCircular, 280);
             }
 
             cerrarModalEditarBepTidp();
             alert("✅ Plan de Ejecución BIM (BEP) y Cronograma TIDP actualizados exitosamente.");
             await cargarYRenderizarTableroTidpKpi();
-            if (typeof window.loadFiles === "function") window.loadFiles();
-            if (typeof window.cargarTimelineActividad === "function") window.cargarTimelineActividad();
+            if (typeof loadFiles === "function") loadFiles();
+            if (typeof cargarTimelineActividad === "function") cargarTimelineActividad();
         } catch (err) {
-            if (typeof window.ocultarProgresoCircular === "function") window.ocultarProgresoCircular();
+            if (typeof ocultarProgresoCircular === "function") ocultarProgresoCircular();
             alert("⚠️ Error al guardar edición del BEP/TIDP: " + err.message);
         } finally {
             if (btnSave) btnSave.disabled = false;
