@@ -230,6 +230,7 @@
                         <button class="tab-btn" data-tab="02_SHARED">02_SHARED (Compartido) <small id="countTabShared"></small></button>
                         <button class="tab-btn" data-tab="03_PUBLISHED">03_PUBLISHED (Publicado) <small id="countTabPublished"></small></button>
                         <button class="tab-btn" data-tab="04_ARCHIVED">04_ARCHIVED (Archivado) <small id="countTabArchived"></small></button>
+                        <button class="tab-btn" data-tab="TIDP_KPI" style="border-color:#d97706; color:#fbbf24;">📅 Hitos TIDP & KPIs</button>
                     </div>
 
                     <!-- BARRA DINÁMICA DE SUBCARPETAS (JERARQUÍA ISO 19650) -->
@@ -259,8 +260,11 @@
                         </div>
                     </div>
 
+                    <!-- TABLERO DE HITOS TIDP, KPIs Y ÓRDENES DE CAMBIO (v3.0) -->
+                    <div id="tidpKpiDashboardContainer" class="card scrollable-panel" style="display: none; padding: 12px;"></div>
+
                     <!-- TABLA PRINCIPAL DE ENTREGABLES -->
-                    <div class="card table-card scrollable-panel">
+                    <div id="mainFilesTableCard" class="card table-card scrollable-panel">
                         <div id="batchActionsBar" style="display: none; padding: 8px 12px; margin-bottom: 8px; background: #0b1120; border: 1px solid var(--accent-copper, #d97706); border-radius: 6px; align-items: center; justify-content: space-between;"></div>
 
                         <table id="filesTable">
@@ -1098,11 +1102,126 @@
         </div>
     </div>
 
+    <!-- MODAL EMISIÓN DE ORDEN DE CAMBIO (DIRECTOR / BIM MANAGER - v3.0) -->
+    <div id="changeOrderCreateModal" class="modal-hidden" onclick="if(event.target===this) TidpKpiEngine.cerrarModalNuevaOrdenCambio();">
+        <div class="modal-content card" style="max-width: 720px; width: 95vw; max-height: 90vh; display: flex; flex-direction: column;" onclick="event.stopPropagation();">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px; margin-bottom:10px;">
+                <h3 style="color:#fbbf24; margin:0;">⚠️ Registrar Orden de Cambio Contractual (OC)</h3>
+                <button type="button" onclick="TidpKpiEngine.cerrarModalNuevaOrdenCambio()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
+
+            <form onsubmit="TidpKpiEngine.guardarNuevaOrdenCambio(event)" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px; padding-right:4px;">
+                <div class="wizard-grid-2">
+                    <div>
+                        <label><small>Consecutivo Orden de Cambio:</small></label>
+                        <input type="text" id="ocNumeroInput" readonly style="background:#1e293b; color:#fbbf24; font-weight:bold;">
+                    </div>
+                    <div>
+                        <label><small>Título del Requerimiento / Modificación:</small></label>
+                        <input type="text" id="ocTituloInput" placeholder="Ej: Ampliación Nivel 2 a planta completa" required>
+                    </div>
+                    <div>
+                        <label><small>Ampliación de Plazo (Días calendario):</small></label>
+                        <input type="number" id="ocDiasInput" value="10" min="0" max="730" required>
+                    </div>
+                    <div>
+                        <label><small>Ajuste Económico Pactado (COP):</small></label>
+                        <input type="number" id="ocValorInput" value="0" min="0" step="1000" required>
+                    </div>
+                </div>
+
+                <div>
+                    <label><small>Justificación Técnica y Comparativa frente al BEP Vigente:</small></label>
+                    <textarea id="ocJustificacionInput" rows="3" placeholder="Explique qué elementos cambian respecto a la línea base aprobada..." required style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; font-size:0.78rem;"></textarea>
+                </div>
+
+                <div>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:0.76rem; color:#fbbf24; cursor:pointer;">
+                        <input type="checkbox" id="ocPausarHitosCheck" checked>
+                        Pausar preventivamente los hitos activos en el cronograma hasta que el cliente firme esta OC
+                    </label>
+                </div>
+
+                <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <small style="color:#38bdf8; font-weight:bold;">Nuevos Entregables Exigidos por esta OC (Opcional):</small>
+                        <button type="button" class="btn-secondary" style="font-size:0.7rem; padding:3px 8px;" onclick="TidpKpiEngine.agregarFilaEntregableOC()">+ Añadir Entregable OC</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.72rem;">
+                            <thead>
+                                <tr style="color:#94a3b8; text-align:left; border-bottom:1px solid #334155;">
+                                    <th style="padding:4px;">Fase</th>
+                                    <th style="padding:4px;">Raíz ISO (5 campos)</th>
+                                    <th style="padding:4px;">Descripción</th>
+                                    <th style="padding:4px;">Fecha Meta</th>
+                                    <th style="padding:4px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="ocNewMilestonesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-actions" style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #334155; padding-top:10px;">
+                    <button type="button" class="btn-secondary" onclick="TidpKpiEngine.cerrarModalNuevaOrdenCambio()">Cancelar</button>
+                    <button type="submit" class="btn-primary" style="background:#d97706;">📑 Emitir Orden de Cambio y Notificar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL FIRMA DIGITAL DE ORDEN DE CAMBIO (CLIENTE - v3.0) -->
+    <div id="changeOrderSignModal" class="modal-hidden" onclick="if(event.target===this) TidpKpiEngine.cerrarModalFirmaOrdenCambio();">
+        <div class="modal-content card" style="max-width: 560px; width: 95vw;" onclick="event.stopPropagation();">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px; margin-bottom:10px;">
+                <h3 style="color:#10b981; margin:0;">✍️ Aprobación y Firma de Orden de Cambio</h3>
+                <button type="button" onclick="TidpKpiEngine.cerrarModalFirmaOrdenCambio()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
+
+            <div id="ocSignSummaryBox" style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 10px; margin-bottom:10px;"></div>
+
+            <form onsubmit="TidpKpiEngine.ejecutarAprobacionOrdenCambio(event)" style="display:flex; flex-direction:column; gap:10px;">
+                <div class="wizard-grid-2">
+                    <div>
+                        <label><small>Nombre Completo del Firmante:</small></label>
+                        <input type="text" id="ocSignerNameInput" required>
+                    </div>
+                    <div>
+                        <label><small>Documento de Identidad / NIT:</small></label>
+                        <input type="text" id="ocSignerDocInput" placeholder="Ej: C.C. 1.089.295.173" required>
+                    </div>
+                </div>
+                <div>
+                    <label><small>Cargo / Calidad en que actúa:</small></label>
+                    <input type="text" id="ocSignerRoleInput" value="Propietario / Contratante" required>
+                </div>
+
+                <div>
+                    <label><small>Rúbrica Manuscrita Digital (Firme en el recuadro):</small></label>
+                    <div style="background:#0b1120; border:1px dashed #10b981; border-radius:6px; padding:6px; text-align:center; margin-top:4px;">
+                        <canvas id="ocSignatureCanvas" width="460" height="105" style="background:#ffffff; border-radius:4px; cursor:crosshair; touch-action:none; max-width:100%; display:block; margin:0 auto;"></canvas>
+                        <div style="text-align:right; margin-top:4px;">
+                            <button type="button" class="btn-secondary" style="font-size:0.7rem; padding:2px 8px;" onclick="TidpKpiEngine.limpiarFirmaOC()">🧹 Limpiar Firma</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-actions" style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn-secondary" onclick="TidpKpiEngine.cerrarModalFirmaOrdenCambio()">Cancelar</button>
+                    <button type="submit" class="btn-primary" style="background:#10b981;">✅ Aprobar OC, Actualizar Cronograma y BEP</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MÓDULOS DE VISORES, DOCUMENTOS Y NÚCLEO CDE (v3.0) -->
     <script src="viewers/viewer-ifc.js?v=3.0"></script>
     <script src="viewers/viewer-manager.js?v=3.0"></script>
     <script src="documents/acta-generator.js?v=3.0"></script>
     <script src="documents/bep-generator.js?v=3.0"></script>
+    <script src="documents/oc-generator.js?v=3.0"></script>
+    <script src="modules/tidp-kpi-engine.js?v=3.0"></script>
     <script src="app.js?v=3.0"></script>
 </body>
 </html>
