@@ -1,5 +1,5 @@
 /* ==============================================================================
-   ESTILOS AISLADOS EXCLUSIVOS PARA EL VISOR 3D, BANDEJA LATERAL Y MODO CAMINAR (v2.8)
+   ESTILOS AISLADOS EXCLUSIVOS PARA EL VISOR 3D, BANDEJA LATERAL Y MODO CAMINAR (v3.0)
    ============================================================================== */
 
 #viewerModal, #modalIfcContainer, #modalIfcContainer canvas {
@@ -321,4 +321,82 @@
         font-size: 0.68rem !important;
         max-width: calc(100vw - 20px) !important;
     }
+}
+
+
+/* ==============================================================================
+   ESTILOS v3.0: FEDERACIÓN MULTI-MODELO, MODO TRANSLÚCIDO Y CLASH DETECTION
+   ============================================================================== */
+.fed-model-item {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.fed-model-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+}
+.fed-disc-badge {
+    font-size: 0.65rem;
+    font-weight: bold;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #0284c7;
+    color: #fff;
+    flex-shrink: 0;
+}
+.fed-model-controls {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.btn-fed-ctrl {
+    flex: 1;
+    font-size: 0.65rem;
+    padding: 3px 5px;
+    border-radius: 4px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #cbd5e1;
+    cursor: pointer;
+    font-weight: 600;
+    text-align: center;
+    transition: all 0.15s;
+}
+.btn-fed-ctrl:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+.btn-fed-ctrl.active-ghost {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+.btn-fed-ctrl.active-hidden {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: #ef4444;
+    color: #fca5a5;
+}
+.clash-item-row {
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid #334155;
+    border-left: 3px solid #ef4444;
+    border-radius: 5px;
+    padding: 6px 8px;
+    margin-bottom: 5px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.clash-item-row:hover {
+    background: rgba(51, 65, 85, 0.9);
+}
+.clash-item-row.clash-dup {
+    border-left-color: #f59e0b;
 }
