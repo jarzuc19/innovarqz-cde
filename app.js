@@ -1,5 +1,5 @@
 // ==============================================================================
-// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 2.8 MODULAR)
+// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.0 MODULAR)
 // ==============================================================================
 const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
 const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
@@ -317,6 +317,9 @@ function iniciarSesionEnInterfaz(user) {
 
     const btnNewProject = document.getElementById("btnNewProject");
     if (btnNewProject) btnNewProject.style.display = esAdmin ? "block" : "none";
+
+    const btnProjectTeam = document.getElementById("btnProjectTeam");
+    if (btnProjectTeam) btnProjectTeam.style.display = "none";
 
     const btnUpload = document.getElementById("btnUploadFile");
     if (btnUpload) btnUpload.style.display = (currentUser.cargo !== "CLIENTE") ? "block" : "none";
@@ -846,6 +849,12 @@ function cerrarCualquierModalAbierto(triggerHistoryBack = true) {
     const rModal = document.getElementById("revisorInstructionModal");
     if (rModal && (rModal.style.display === "flex" || rModal.classList.contains("modal-overlay"))) {
         closeRevisorInstructionModal(false);
+        seCerro = true;
+    }
+
+    const ptModal = document.getElementById("projectTeamModal");
+    if (ptModal && (ptModal.style.display === "flex" || ptModal.classList.contains("modal-overlay"))) {
+        closeProjectTeamModal(false);
         seCerro = true;
     }
 
@@ -1528,7 +1537,11 @@ async function handleProjectChange(e) {
 
     if (!activeProjectId) return;
 
-    if (currentUser.cargo === "SUPER_ADMIN" || currentUser.cargo?.includes("Director General") || currentUser.cargo?.includes("BIM Manager")) {
+    const esDirectivo = currentUser.cargo === "SUPER_ADMIN" || currentUser.cargo?.includes("Director General") || currentUser.cargo?.includes("BIM Manager");
+    const btnProjectTeam = document.getElementById("btnProjectTeam");
+    if (btnProjectTeam) btnProjectTeam.style.display = esDirectivo ? "inline-block" : "none";
+
+    if (esDirectivo) {
         userPermissions = { permiso_wip: true, permiso_shared: true, permiso_published: true, permiso_archived: true };
     } else {
         const { data: permiso } = await supabaseClient
@@ -2428,8 +2441,413 @@ async function loadFiles() {
 }
 
 // ==============================================================================
-// HELPERS MODALES PROYECTOS
+// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.0)
 // ==============================================================================
+let wizardCurrentStep = 1;
+let wizardTidpRows = [];
+let wizardTeamList = [];
+let wizardDirectoryUsersCache = [];
+
+const PLANTILLAS_BEP_PRESETS = {
+    "ViviendaRural": {
+        coordenadas: "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+        unidades: "Metros (m) — Precisión 0.001",
+        lod: "LOD 350 (ARQ) / LOD 200-300 (Coordinación Espacial EST/MEP)",
+        clash: "10 mm críticas / 25 mm menores",
+        software: "Revit, AutoCAD, IFC 2x3 / IFC 4",
+        niveles: "SB1, ZZ, 01, 02, RF",
+        rondas: 2,
+        alcance: "Diseño arquitectónico paramétrico, predimensionamiento estructural espacial, ruteo tridimensional hidrosanitario/pluvial y distribución de salidas eléctricas bajo ISO 19650-2.",
+        hitos: [
+            { fase: "Hito 1: Esquema Básico", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Plantas preliminares y volumetría base", meta: "02_SHARED", diaPct: 0.30, disc: "ARQ" },
+            { fase: "Hito 2: Coordinación 3D", sufijoIso: "INNO_ZZ_M3_ARQ", desc: "Modelo OpenBIM (.ifc) coordinado ARQ + EST + MEP", meta: "03_PUBLISHED", diaPct: 0.65, disc: "ARQ" },
+            { fase: "Hito 2: Coordinación 3D", sufijoIso: "INNO_ZZ_IM_ARQ", desc: "Renders exteriores e interiores de validación volumétrica", meta: "03_PUBLISHED", diaPct: 0.65, disc: "ARQ" },
+            { fase: "Hito 3: Entrega Ejecutiva", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Expediente planimétrico ejecutivo (Plantas, Cortes, Fachadas)", meta: "03_PUBLISHED", diaPct: 0.92, disc: "ARQ" },
+            { fase: "Hito 3: Entrega Ejecutiva", sufijoIso: "INNO_ZZ_PL_MEP", desc: "Esquemas isométricos y plantas hidrosanitarias/eléctricas", meta: "03_PUBLISHED", diaPct: 0.92, disc: "MEP" },
+            { fase: "Hito 3: Cierre Contractual", sufijoIso: "INNO_ZZ_ACT_CLI", desc: "Acta de Recibo a Satisfacción y Certificado de Bitácora", meta: "03_PUBLISHED", diaPct: 1.00, disc: "COOR" }
+        ]
+    },
+    "EdificioResidencial": {
+        coordenadas: "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+        unidades: "Metros (m) — Precisión 0.001",
+        lod: "LOD 350 — Documentación Ejecutiva y Coordinación Multidisciplinar",
+        clash: "10 mm críticas / 20 mm menores",
+        software: "Revit, Civil 3D, Navisworks, IFC 4",
+        niveles: "SB1, ZZ, 01, 02, 03, 04, RF",
+        rondas: 2,
+        alcance: "Modelado federado multidisciplinar (ARQ, EST, MEP), detección de interferencias y extracción de planimetría contractual bajo ISO 19650-2.",
+        hitos: [
+            { fase: "Fase 1: Anteproyecto", sufijoIso: "INNO_ZZ_M3_ARQ", desc: "Modelo arquitectónico de implantación y cabida", meta: "02_SHARED", diaPct: 0.25, disc: "ARQ" },
+            { fase: "Fase 2: Coordinación BIM", sufijoIso: "INNO_ZZ_M3_EST", desc: "Modelo estructural coordinado con arquitectura", meta: "02_SHARED", diaPct: 0.55, disc: "EST" },
+            { fase: "Fase 2: Coordinación BIM", sufijoIso: "INNO_ZZ_M3_MEP", desc: "Modelo de redes hidrosanitarias, eléctricas y PCI", meta: "02_SHARED", diaPct: 0.65, disc: "MEP" },
+            { fase: "Fase 2: Coordinación BIM", sufijoIso: "INNO_ZZ_INF_COOR", desc: "Informe de detección de interferencias (Clash Detection)", meta: "02_SHARED", diaPct: 0.70, disc: "COOR" },
+            { fase: "Fase 3: Proyecto Ejecutivo", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Planos arquitectónicos ejecutivos aprobados", meta: "03_PUBLISHED", diaPct: 0.95, disc: "ARQ" },
+            { fase: "Fase 3: Cierre Contractual", sufijoIso: "INNO_ZZ_ACT_CLI", desc: "Acta de Recibo a Satisfacción y cierre de hito", meta: "03_PUBLISHED", diaPct: 1.00, disc: "COOR" }
+        ]
+    },
+    "InfraestructuraVial": {
+        coordenadas: "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+        unidades: "Metros (m) — Precisión 0.001",
+        lod: "LOD 300 — Diseño Geométrico Vial y Obras Hidráulicas",
+        clash: "25 mm redes subterráneas / estructuras",
+        software: "AutoCAD Civil 3D, InfraWorks, IFC 4x3",
+        niveles: "ZZ, EXT",
+        rondas: 2,
+        alcance: "Modelado CIM de corredor vial, superficie topográfica, secciones transversales, obras de drenaje y señalización bajo ISO 19650.",
+        hitos: [
+            { fase: "Hito 1: Topografía y Trazado", sufijoIso: "INNO_EXT_PL_CIV", desc: "Planta perfil y diseño geométrico preliminar", meta: "02_SHARED", diaPct: 0.35, disc: "CIV" },
+            { fase: "Hito 2: Modelo Corredor CIM", sufijoIso: "INNO_EXT_M3_CIV", desc: "Modelo 3D de corredor vial y obras de arte", meta: "03_PUBLISHED", diaPct: 0.75, disc: "CIV" },
+            { fase: "Hito 3: Dossier Final Vial", sufijoIso: "INNO_EXT_MEM_CIV", desc: "Memorias de diseño geométrico, carteras y planos", meta: "03_PUBLISHED", diaPct: 0.95, disc: "CIV" },
+            { fase: "Hito 3: Cierre Contractual", sufijoIso: "INNO_ZZ_ACT_CLI", desc: "Acta de Recibo a Satisfacción", meta: "03_PUBLISHED", diaPct: 1.00, disc: "COOR" }
+        ]
+    },
+    "EquipamientoEducativo": {
+        coordenadas: "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+        unidades: "Metros (m) — Precisión 0.001",
+        lod: "LOD 350 — Normativa NTC 4595 / NSR-10",
+        clash: "10 mm críticas / 20 mm menores",
+        software: "Revit, Civil 3D, IFC 4",
+        niveles: "ZZ, 01, 02, RF, EXT",
+        rondas: 2,
+        alcance: "Estructuración BIM de equipamiento institucional/educativo con coordinación arquitectónica, estructural y redes técnicas.",
+        hitos: [
+            { fase: "Hito 1: Implantación y Cabida", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Implantación general y zonificación normativa", meta: "02_SHARED", diaPct: 0.30, disc: "ARQ" },
+            { fase: "Hito 2: Coordinación Técnica", sufijoIso: "INNO_ZZ_M3_ARQ", desc: "Modelo BIM coordinado multidisciplinar", meta: "03_PUBLISHED", diaPct: 0.70, disc: "ARQ" },
+            { fase: "Hito 3: Entrega Contractual", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Planos ejecutivos y memorias técnicas", meta: "03_PUBLISHED", diaPct: 0.95, disc: "ARQ" },
+            { fase: "Hito 3: Cierre Contractual", sufijoIso: "INNO_ZZ_ACT_CLI", desc: "Acta de Recibo a Satisfacción", meta: "03_PUBLISHED", diaPct: 1.00, disc: "COOR" }
+        ]
+    },
+    "Remodelacion": {
+        coordenadas: "Coordenadas Locales de Proyecto / Levantamiento Existente",
+        unidades: "Metros (m) — Precisión 0.001",
+        lod: "LOD 300 — Estado Existente, Demolición y Obra Nueva",
+        clash: "10 mm elementos existentes vs nuevos",
+        software: "Revit, AutoCAD, IFC 2x3 / IFC 4",
+        niveles: "ZZ, 01, 02",
+        rondas: 2,
+        alcance: "Levantamiento BIM de estado existente, fases de intervención y planimetría de adecuación arquitectónica.",
+        hitos: [
+            { fase: "Hito 1: Levantamiento Existente", sufijoIso: "INNO_ZZ_M3_ARQ", desc: "Modelo estado actual y propuesta de intervención", meta: "02_SHARED", diaPct: 0.40, disc: "ARQ" },
+            { fase: "Hito 2: Planimetría de Obra", sufijoIso: "INNO_ZZ_PL_ARQ", desc: "Planos de demolición, obra nueva y detalles", meta: "03_PUBLISHED", diaPct: 0.90, disc: "ARQ" },
+            { fase: "Hito 3: Cierre Contractual", sufijoIso: "INNO_ZZ_ACT_CLI", desc: "Acta de Recibo a Satisfacción", meta: "03_PUBLISHED", diaPct: 1.00, disc: "COOR" }
+        ]
+    }
+};
+
+function sumarDiasIsoFecha(fechaBaseStr, dias) {
+    const base = fechaBaseStr ? new Date(fechaBaseStr + "T12:00:00") : new Date();
+    base.setDate(base.getDate() + Math.max(1, Math.round(dias)));
+    return base.toISOString().split("T")[0];
+}
+
+function irAPasoProyecto(step) {
+    wizardCurrentStep = step;
+    document.querySelectorAll(".wizard-step-btn").forEach(btn => {
+        btn.classList.toggle("active", parseInt(btn.dataset.step, 10) === step);
+    });
+    document.querySelectorAll(".wizard-step-panel").forEach((panel, idx) => {
+        panel.classList.toggle("active", idx + 1 === step);
+    });
+
+    const btnPrev = document.getElementById("btnWizardPrev");
+    const btnNext = document.getElementById("btnWizardNext");
+    const btnSub = document.getElementById("btnWizardSubmit");
+
+    if (btnPrev) btnPrev.style.display = step > 1 ? "inline-block" : "none";
+    if (btnNext) btnNext.style.display = step < 4 ? "inline-block" : "none";
+    if (btnSub) btnSub.style.display = step === 4 ? "inline-block" : "none";
+
+    if (step === 3) renderizarTablaTidpWizard();
+    if (step === 4) renderizarTablaEquipoWizard();
+}
+
+function navegarPasoProyecto(delta) {
+    if (delta > 0 && wizardCurrentStep === 1) {
+        const cliente = document.getElementById("clienteProj")?.value.trim() || "";
+        const ubic = obtenerValorCampo("ubicacionSelect", "ubicacionOtherInput");
+        const tipo = obtenerValorCampo("tipoSelect", "tipoOtherInput");
+        if (!esValidoTextoCampo(cliente) || !ubic || !tipo) {
+            alert("⚠️ Complete Cliente, Ubicación y Tipo de Obra en el Paso 1 antes de continuar.");
+            return;
+        }
+    }
+    const nextStep = Math.min(4, Math.max(1, wizardCurrentStep + delta));
+    irAPasoProyecto(nextStep);
+}
+
+function aplicarPlantillaBepAlFormulario(tipoSeleccionado) {
+    const codigo = document.getElementById("codigoProj")?.value.trim() || "PRY2026-001";
+    const fechaIni = document.getElementById("bepFechaInicio")?.value || new Date().toISOString().split("T")[0];
+    const plazoTotal = parseInt(document.getElementById("bepPlazoDias")?.value || "30", 10) || 30;
+
+    if (tipoSeleccionado === "Personalizado") {
+        wizardTidpRows = [];
+        renderizarTablaTidpWizard();
+        return;
+    }
+
+    const preset = PLANTILLAS_BEP_PRESETS[tipoSeleccionado] || PLANTILLAS_BEP_PRESETS["EdificioResidencial"];
+
+    if (document.getElementById("bepCoordenadas")) document.getElementById("bepCoordenadas").value = preset.coordenadas;
+    if (document.getElementById("bepUnidades")) document.getElementById("bepUnidades").value = preset.unidades;
+    if (document.getElementById("bepLod")) document.getElementById("bepLod").value = preset.lod;
+    if (document.getElementById("bepClash")) document.getElementById("bepClash").value = preset.clash;
+    if (document.getElementById("bepSoftware")) document.getElementById("bepSoftware").value = preset.software;
+    if (document.getElementById("bepNiveles")) document.getElementById("bepNiveles").value = preset.niveles;
+    if (document.getElementById("bepRondasMax")) document.getElementById("bepRondasMax").value = preset.rondas;
+    if (document.getElementById("bepAlcance")) document.getElementById("bepAlcance").value = preset.alcance;
+
+    wizardTidpRows = preset.hitos.map(h => ({
+        activo: true,
+        fase_hito: h.fase,
+        raiz_iso_esperada: `${codigo}_${h.sufijoIso}`,
+        descripcion_entregable: h.desc,
+        disciplina: h.disc || "ARQ",
+        contenedor_meta: h.meta,
+        diaPct: h.diaPct,
+        fecha_pactada: sumarDiasIsoFecha(fechaIni, Math.round(plazoTotal * h.diaPct))
+    }));
+
+    renderizarTablaTidpWizard();
+}
+
+function recalcularFechasPlantillaTidp() {
+    const fechaIni = document.getElementById("bepFechaInicio")?.value || new Date().toISOString().split("T")[0];
+    const plazoTotal = parseInt(document.getElementById("bepPlazoDias")?.value || "30", 10) || 30;
+    wizardTidpRows.forEach(row => {
+        if (row.diaPct) {
+            row.fecha_pactada = sumarDiasIsoFecha(fechaIni, Math.round(plazoTotal * row.diaPct));
+        }
+    });
+    renderizarTablaTidpWizard();
+}
+
+function renderizarTablaTidpWizard() {
+    const tbody = document.getElementById("tidpWizardTableBody");
+    if (!tbody) return;
+
+    if (wizardTidpRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:12px;">Sin hitos cargados. Pulse "➕ Añadir Hito Manual" para configurar entregas.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = "";
+    wizardTidpRows.forEach((r, idx) => {
+        tbody.innerHTML += `
+            <tr style="border-bottom:1px solid #1e293b; opacity:${r.activo ? '1' : '0.45'};">
+                <td style="padding:5px; text-align:center;">
+                    <input type="checkbox" ${r.activo ? "checked" : ""} onchange="wizardTidpRows[${idx}].activo = this.checked; renderizarTablaTidpWizard();">
+                </td>
+                <td style="padding:5px;">
+                    <input type="text" value="${r.fase_hito}" onchange="wizardTidpRows[${idx}].fase_hito = this.value" style="font-size:0.72rem; padding:4px; width:125px;">
+                </td>
+                <td style="padding:5px;">
+                    <input type="text" value="${r.raiz_iso_esperada}" onchange="wizardTidpRows[${idx}].raiz_iso_esperada = this.value.toUpperCase()" style="font-size:0.72rem; padding:4px; width:165px; color:#38bdf8; font-weight:bold;">
+                </td>
+                <td style="padding:5px;">
+                    <input type="text" value="${r.descripcion_entregable}" onchange="wizardTidpRows[${idx}].descripcion_entregable = this.value" style="font-size:0.72rem; padding:4px; width:170px;">
+                </td>
+                <td style="padding:5px;">
+                    <select onchange="wizardTidpRows[${idx}].contenedor_meta = this.value" style="font-size:0.72rem; padding:4px;">
+                        <option value="02_SHARED" ${r.contenedor_meta === "02_SHARED" ? "selected" : ""}>SHARED</option>
+                        <option value="03_PUBLISHED" ${r.contenedor_meta === "03_PUBLISHED" ? "selected" : ""}>PUBLISHED</option>
+                    </select>
+                </td>
+                <td style="padding:5px;">
+                    <input type="date" value="${r.fecha_pactada}" onchange="wizardTidpRows[${idx}].fecha_pactada = this.value" style="font-size:0.72rem; padding:4px;">
+                </td>
+                <td style="padding:5px; text-align:center;">
+                    <button type="button" onclick="wizardTidpRows.splice(${idx}, 1); renderizarTablaTidpWizard();" style="background:none; border:none; color:#ef4444; cursor:pointer;">🗑️</button>
+                </td>
+            </tr>
+        `;
+    });
+}
+
+function agregarFilaTidpWizard() {
+    const codigo = document.getElementById("codigoProj")?.value.trim() || "PRY2026-001";
+    const fechaIni = document.getElementById("bepFechaInicio")?.value || new Date().toISOString().split("T")[0];
+    const plazoTotal = parseInt(document.getElementById("bepPlazoDias")?.value || "30", 10) || 30;
+
+    wizardTidpRows.push({
+        activo: true,
+        fase_hito: `Hito ${wizardTidpRows.length + 1}: Entrega Técnica`,
+        raiz_iso_esperada: `${codigo}_INNO_ZZ_PL_ARQ`,
+        descripcion_entregable: "Entregable contractual programado",
+        disciplina: "ARQ",
+        contenedor_meta: "03_PUBLISHED",
+        fecha_pactada: sumarDiasIsoFecha(fechaIni, plazoTotal)
+    });
+    renderizarTablaTidpWizard();
+}
+
+function limpiarTablaTidpWizard() {
+    wizardTidpRows = [];
+    renderizarTablaTidpWizard();
+}
+
+async function cargarDirectorioUsuariosParaWizard() {
+    const select = document.getElementById("wizardExistingUserSelect");
+    if (!select) return;
+
+    const { data: users } = await supabaseClient
+        .from("usuarios")
+        .select("id, nombre_completo, email, empresa, cargo")
+        .order("nombre_completo", { ascending: true });
+
+    wizardDirectoryUsersCache = users || [];
+    select.innerHTML = '<option value="">-- Seleccionar usuario existente en CDE --</option>';
+    wizardDirectoryUsersCache.forEach(u => {
+        select.innerHTML += `<option value="${u.email}">${u.nombre_completo} (${u.email}) — ${u.empresa || 'Particular'}</option>`;
+    });
+}
+
+function vincularUsuarioExistenteWizard() {
+    const select = document.getElementById("wizardExistingUserSelect");
+    const roleSelect = document.getElementById("wizardExistingUserRole");
+    if (!select || !select.value) return;
+
+    const email = select.value.toLowerCase();
+    const rol = roleSelect ? roleSelect.value : "CLIENTE";
+    const uObj = wizardDirectoryUsersCache.find(u => (u.email || "").toLowerCase() === email);
+    if (!uObj) return;
+
+    const idxExistente = wizardTeamList.findIndex(item => item.email === email);
+    if (idxExistente >= 0) {
+        wizardTeamList[idxExistente].rol = rol;
+    } else {
+        wizardTeamList.push({
+            nombre_completo: uObj.nombre_completo,
+            email: email,
+            empresa: uObj.empresa || "Particular",
+            rol: rol,
+            esTitular: false
+        });
+    }
+    select.value = "";
+    renderizarTablaEquipoWizard();
+}
+
+function agregarNuevoUsuarioWizard() {
+    const nombre = document.getElementById("wizNewUserName")?.value.trim() || "";
+    const email = document.getElementById("wizNewUserEmail")?.value.trim().toLowerCase() || "";
+    const empresa = document.getElementById("wizNewUserCompany")?.value.trim() || "Particular";
+    const rol = document.getElementById("wizNewUserRole")?.value || "CLIENTE";
+
+    if (!nombre || !email || !email.includes("@")) {
+        alert("⚠️ Ingrese nombre completo y un correo electrónico válido para habilitar su acceso OTP.");
+        return;
+    }
+
+    const idxExistente = wizardTeamList.findIndex(item => item.email === email);
+    if (idxExistente >= 0) {
+        wizardTeamList[idxExistente] = { nombre_completo: nombre, email, empresa, rol, esTitular: wizardTeamList[idxExistente].esTitular };
+    } else {
+        wizardTeamList.push({ nombre_completo: nombre, email, empresa, rol, esTitular: false });
+    }
+
+    document.getElementById("wizNewUserName").value = "";
+    document.getElementById("wizNewUserEmail").value = "";
+    document.getElementById("wizNewUserCompany").value = "";
+    renderizarTablaEquipoWizard();
+}
+
+function obtenerEtiquetaContenedoresPorRol(rol) {
+    if (rol === "SUPER_ADMIN") return "WIP · SHARED · PUBLISHED · ARCHIVED";
+    if (rol === "MODELADOR") return "01_WIP · 02_SHARED";
+    if (rol === "REVISOR_EXTERNO") return "02_SHARED · 03_PUBLISHED";
+    return "03_PUBLISHED (Consulta y Firma)";
+}
+
+function renderizarTablaEquipoWizard() {
+    const tbody = document.getElementById("wizardTeamTableBody");
+    if (!tbody) return;
+
+    tbody.innerHTML = "";
+    wizardTeamList.forEach((m, idx) => {
+        tbody.innerHTML += `
+            <tr style="border-bottom:1px solid #1e293b;">
+                <td style="padding:5px; font-weight:bold; color:#f8fafc;">${m.nombre_completo}</td>
+                <td style="padding:5px; color:#38bdf8;">${m.email}</td>
+                <td style="padding:5px; color:#cbd5e1;">${m.empresa}</td>
+                <td style="padding:5px;"><span class="badge">${m.rol}</span></td>
+                <td style="padding:5px; font-size:0.68rem; color:#10b981;">${obtenerEtiquetaContenedoresPorRol(m.rol)}</td>
+                <td style="padding:5px; text-align:center;">
+                    ${m.esTitular ? '<small style="color:#d97706;">Titular</small>' : `<button type="button" onclick="wizardTeamList.splice(${idx}, 1); renderizarTablaEquipoWizard();" style="background:none; border:none; color:#ef4444; cursor:pointer;">🗑️</button>`}
+                </td>
+            </tr>
+        `;
+    });
+}
+
+async function asignarPermisosListaUsuarios(proyectoId, listaParticipantes) {
+    for (const p of listaParticipantes) {
+        const email = p.email.trim().toLowerCase();
+        const rol = p.rol;
+        const permisoWip = (rol === "MODELADOR" || rol === "SUPER_ADMIN");
+        const permisoShared = (rol === "MODELADOR" || rol === "REVISOR_EXTERNO" || rol === "SUPER_ADMIN");
+        const permisoPublished = (rol === "CLIENTE" || rol === "REVISOR_EXTERNO" || rol === "SUPER_ADMIN");
+
+        let { data: usuarioData } = await supabaseClient
+            .from("usuarios")
+            .select("*")
+            .eq("email", email)
+            .single();
+
+        if (!usuarioData) {
+            const { data: nuevoUsuario, error: errInsU } = await supabaseClient
+                .from("usuarios")
+                .insert([{
+                    nombre_completo: p.nombre_completo,
+                    email: email,
+                    empresa: p.empresa || "Particular",
+                    cargo: rol
+                }])
+                .select();
+            if (errInsU) throw errInsU;
+            usuarioData = nuevoUsuario[0];
+        } else if (!p.esTitular) {
+            await supabaseClient
+                .from("usuarios")
+                .update({
+                    nombre_completo: p.nombre_completo,
+                    empresa: p.empresa || usuarioData.empresa || "Particular"
+                })
+                .eq("id", usuarioData.id);
+        }
+
+        const { data: permExistente } = await supabaseClient
+            .from("permisos_proyecto")
+            .select("id")
+            .eq("usuario_id", usuarioData.id)
+            .eq("proyecto_id", proyectoId)
+            .single();
+
+        if (permExistente) {
+            await supabaseClient
+                .from("permisos_proyecto")
+                .update({
+                    rol: rol,
+                    permiso_wip: permisoWip,
+                    permiso_shared: permisoShared,
+                    permiso_published: permisoPublished
+                })
+                .eq("id", permExistente.id);
+        } else {
+            await supabaseClient
+                .from("permisos_proyecto")
+                .insert([{
+                    usuario_id: usuarioData.id,
+                    proyecto_id: proyectoId,
+                    rol: rol,
+                    permiso_wip: permisoWip,
+                    permiso_shared: permisoShared,
+                    permiso_published: permisoPublished
+                }]);
+        }
+    }
+}
+
 async function prepareAndOpenProjectModal() {
     registrarAperturaModalEnHistorial("projectModal");
     const yearCurrent = new Date().getFullYear();
@@ -2457,6 +2875,26 @@ async function prepareAndOpenProjectModal() {
         inputCodigo.readOnly = true;
     }
 
+    const inputFechaIni = document.getElementById("bepFechaInicio");
+    if (inputFechaIni && !inputFechaIni.value) {
+        inputFechaIni.value = new Date().toISOString().split("T")[0];
+    }
+
+    // Precargar titular directivo en el Paso 4
+    wizardTeamList = [];
+    if (currentUser) {
+        wizardTeamList.push({
+            nombre_completo: currentUser.nombre_completo,
+            email: currentUser.email.toLowerCase(),
+            empresa: currentUser.empresa || "InnovArqZ S.A.S.",
+            rol: "SUPER_ADMIN",
+            esTitular: true
+        });
+    }
+
+    await cargarDirectorioUsuariosParaWizard();
+    irAPasoProyecto(1);
+
     const modal = document.getElementById("projectModal");
     if (modal) {
         modal.style.display = "flex";
@@ -2479,6 +2917,10 @@ function setupDropdownWithOther(selectId, otherInputId) {
             otherInput.required = false;
             otherInput.value = "";
         }
+
+        if (selectId === "tipoSelect" && e.target.value && e.target.value !== "OTRO") {
+            aplicarPlantillaBepAlFormulario(e.target.value);
+        }
     });
 }
 
@@ -2498,6 +2940,9 @@ function esValidoTextoCampo(val) {
 
 async function handleCreateProject(e) {
     e.preventDefault();
+    const btnSubmit = document.getElementById("btnWizardSubmit");
+    if (btnSubmit && btnSubmit.disabled) return;
+
     const codigo = document.getElementById("codigoProj").value.trim();
     const cliente = document.getElementById("clienteProj").value.trim();
     const ubicacion = obtenerValorCampo("ubicacionSelect", "ubicacionOtherInput");
@@ -2505,39 +2950,165 @@ async function handleCreateProject(e) {
 
     if (!esValidoTextoCampo(cliente)) {
         alert("⚠️ El cliente ingresado no es válido.");
+        irAPasoProyecto(1);
         return;
     }
 
-    mostrarProgresoCircular(40, `Generando estructura ISO 19650 en Drive para ${codigo}...`);
-
-    const payload = {
-        accion: "CREAR_PROYECTO",
-        codigo_proyecto: codigo,
-        cliente: cliente.replace(/\s+/g, ''),
-        ubicacion: ubicacion.replace(/\s+/g, ''),
-        tipo_obra: tipoObra.replace(/\s+/g, '')
-    };
+    if (btnSubmit) btnSubmit.disabled = true;
 
     try {
+        // 1. Crear carpeta física en Google Drive y registro base en Supabase
+        mostrarProgresoCircular(20, `1/4 Creando estructura ISO 19650 en Drive para ${codigo}...`);
+        const payload = {
+            accion: "CREAR_PROYECTO",
+            codigo_proyecto: codigo,
+            cliente: cliente.replace(/\s+/g, ''),
+            ubicacion: ubicacion.replace(/\s+/g, ''),
+            tipo_obra: tipoObra.replace(/\s+/g, '')
+        };
+
         const res = await fetch(WEBHOOK_APPS_SCRIPT, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(payload)
         });
         const responseData = await res.json();
-        mostrarProgresoCircular(100, "Proyecto creado e indexado");
-        setTimeout(ocultarProgresoCircular, 250);
+        if (responseData.status !== "success") {
+            throw new Error(responseData.message || "Error al crear estructura en Drive.");
+        }
 
-        if (responseData.status === "success") {
-            closeProjectModal();
-            alert("¡Estructura generada exitosamente!");
-            loadProjects();
-        } else {
-            alert("⚠️ Error en creación: " + responseData.message);
+        // Obtener el proyecto recién creado en Supabase para enlazar IDs
+        const { data: proyectoRow, error: errProy } = await supabaseClient
+            .from("proyectos")
+            .select("*")
+            .eq("codigo_proyecto", codigo)
+            .single();
+
+        if (errProy || !proyectoRow) {
+            throw new Error("El proyecto se creó en Drive pero no se pudo recuperar su ID en Supabase.");
+        }
+
+        const proyectoId = proyectoRow.id;
+
+        // 2. Guardar parámetros técnicos del BEP en project_bep
+        mostrarProgresoCircular(42, "2/4 Guardando parámetros del Plan de Ejecución BIM (BEP)...");
+        const nivelesArray = (document.getElementById("bepNiveles")?.value || "ZZ, 01, RF")
+            .split(",")
+            .map(s => s.trim().toUpperCase())
+            .filter(Boolean);
+
+        const bepData = {
+            proyecto_id: proyectoId,
+            version_bep: "A1",
+            plantilla_tipo: tipoObra,
+            sistema_coordenadas: document.getElementById("bepCoordenadas")?.value.trim() || "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+            unidades_modelado: document.getElementById("bepUnidades")?.value.trim() || "Metros (m) — Precisión 0.001",
+            lod_objetivo: document.getElementById("bepLod")?.value.trim() || "LOD 300 / LOD 350",
+            tolerancia_clash: document.getElementById("bepClash")?.value.trim() || "10 mm críticas / 25 mm menores",
+            software_autorizado: document.getElementById("bepSoftware")?.value.trim() || "Revit, AutoCAD, IFC 2x3 / IFC 4",
+            niveles_oficiales: nivelesArray,
+            alcance_general: document.getElementById("bepAlcance")?.value.trim() || "",
+            rondas_ajuste_max: parseInt(document.getElementById("bepRondasMax")?.value || "2", 10) || 2
+        };
+
+        await supabaseClient.from("project_bep").upsert([bepData], { onConflict: "proyecto_id" });
+
+        // 3. Guardar hitos activos del cronograma TIDP en project_milestones
+        mostrarProgresoCircular(60, "3/4 Configurando cronograma de hitos (TIDP)...");
+        const hitosActivos = wizardTidpRows.filter(h => h.activo && h.raiz_iso_esperada && h.fecha_pactada);
+        if (hitosActivos.length > 0) {
+            const filasMilestones = hitosActivos.map(h => {
+                const partesRaiz = h.raiz_iso_esperada.trim().toUpperCase().split("_");
+                const discDetectada = partesRaiz.length >= 5 ? partesRaiz[4] : (h.disciplina || "ARQ");
+                return {
+                    proyecto_id: proyectoId,
+                    fase_hito: h.fase_hito.trim(),
+                    descripcion_entregable: h.descripcion_entregable.trim(),
+                    raiz_iso_esperada: h.raiz_iso_esperada.trim().toUpperCase(),
+                    disciplina: discDetectada,
+                    contenedor_meta: h.contenedor_meta || "03_PUBLISHED",
+                    fecha_pactada: h.fecha_pactada,
+                    fecha_pactada_original: h.fecha_pactada
+                };
+            });
+            await supabaseClient.from("project_milestones").insert(filasMilestones);
+        }
+
+        // 4. Registrar y vincular equipo y cliente en usuarios + permisos_proyecto
+        mostrarProgresoCircular(75, "4/4 Activando accesos OTP y permisos del equipo...");
+        await asignarPermisosListaUsuarios(proyectoId, wizardTeamList);
+
+        // 5. Compilar y custodiar PDF oficial del BEP en 03_PUBLISHED / 03_Actas_y_Memorias
+        const generarPdfBep = document.getElementById("bepGenerarPdfCheck")?.checked;
+        if (generarPdfBep && window.BepGenerator && typeof window.BepGenerator.generarDocumentoBEP === "function") {
+            mostrarProgresoCircular(88, "Compilando PDF oficial del BEP en 03_PUBLISHED...");
+            const bepPdf = await window.BepGenerator.generarDocumentoBEP({
+                proyecto: {
+                    codigo_proyecto: codigo,
+                    nombre: proyectoRow.nombre,
+                    cliente: cliente,
+                    ubicacion: ubicacion
+                },
+                bep: bepData,
+                milestones: hitosActivos,
+                participantes: wizardTeamList,
+                director: currentUser || {}
+            });
+
+            const resBepUpload = await fetch(WEBHOOK_APPS_SCRIPT, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                    accion: "IMPORTAR_LOTE",
+                    proyecto_id: proyectoId,
+                    codigo_proyecto: codigo,
+                    usuario_nombre: currentUser?.nombre_completo || "Director BIM",
+                    items: [{
+                        nombre_iso: bepPdf.fileName,
+                        estado_destino: "03_PUBLISHED",
+                        tipo_carga: "DIRECTA",
+                        file_base64: bepPdf.base64,
+                        mime_type: "application/pdf"
+                    }]
+                })
+            });
+            const dataBepUpload = await resBepUpload.json();
+            if (dataBepUpload.status === "success") {
+                const { data: logBep } = await supabaseClient
+                    .from("audit_logs")
+                    .select("drive_file_url")
+                    .eq("proyecto_id", proyectoId)
+                    .eq("archivo_nombre", bepPdf.fileName)
+                    .order("id", { ascending: false })
+                    .limit(1)
+                    .single();
+                if (logBep && logBep.drive_file_url) {
+                    await supabaseClient
+                        .from("project_bep")
+                        .update({ url_pdf_bep: logBep.drive_file_url })
+                        .eq("proyecto_id", proyectoId);
+                }
+            }
+        }
+
+        mostrarProgresoCircular(100, "¡Proyecto, BEP y Equipo activados!");
+        setTimeout(ocultarProgresoCircular, 300);
+
+        closeProjectModal();
+        alert(`✅ ¡Proyecto "${proyectoRow.nombre}" creado con éxito!\n• BEP y Cronograma TIDP configurados.\n• ${wizardTeamList.length} participante(s) habilitados con acceso OTP.`);
+        await loadProjects();
+
+        // Seleccionar automáticamente el nuevo proyecto recién creado
+        const selectProy = document.getElementById("projectSelect");
+        if (selectProy) {
+            selectProy.value = proyectoId;
+            selectProy.dispatchEvent(new Event("change"));
         }
     } catch (err) {
         ocultarProgresoCircular();
-        alert("Error de envío: " + err.message);
+        alert("⚠️ Error en creación del proyecto: " + err.message);
+    } finally {
+        if (btnSubmit) btnSubmit.disabled = false;
     }
 }
 
@@ -2553,3 +3124,116 @@ function closeProjectModal(triggerHistory = true) {
         window.history.back();
     }
 }
+
+// ==============================================================================
+// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.0)
+// ==============================================================================
+async function abrirModalEquipoProyecto() {
+    if (!activeProjectId) {
+        alert("⚠️ Seleccione primero un proyecto activo.");
+        return;
+    }
+    registrarAperturaModalEnHistorial("projectTeamModal");
+
+    const modal = document.getElementById("projectTeamModal");
+    const title = document.getElementById("projectTeamModalTitle");
+    if (title) title.innerText = `👥 Equipo y Permisos — ${activeProjectCode || 'Proyecto'}`;
+
+    if (modal) {
+        modal.style.display = "flex";
+        modal.classList.remove("modal-hidden");
+        modal.classList.add("modal-overlay");
+    }
+    await cargarTablaEquipoProyectoActivo();
+}
+
+function closeProjectTeamModal(triggerHistory = true) {
+    const modal = document.getElementById("projectTeamModal");
+    if (modal) {
+        modal.style.display = "none";
+        modal.classList.remove("modal-overlay");
+        modal.classList.add("modal-hidden");
+    }
+    if (triggerHistory && window.history.state && window.history.state.modalOpen) {
+        window.history.back();
+    }
+}
+
+async function cargarTablaEquipoProyectoActivo() {
+    const tbody = document.getElementById("activeProjectTeamBody");
+    if (!tbody || !activeProjectId) return;
+
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:10px;">Cargando equipo...</td></tr>';
+
+    const { data: permisos, error } = await supabaseClient
+        .from("permisos_proyecto")
+        .select("id, rol, permiso_wip, permiso_shared, permiso_published, usuarios(nombre_completo, email, empresa)")
+        .eq("proyecto_id", activeProjectId)
+        .order("id", { ascending: false });
+
+    if (error || !permisos || permisos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:10px;">No hay usuarios asignados específicamente a este proyecto.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = "";
+    permisos.forEach(p => {
+        const u = p.usuarios || {};
+        tbody.innerHTML += `
+            <tr style="border-bottom:1px solid #334155;">
+                <td style="padding:6px; font-weight:bold; color:#f8fafc;">${u.nombre_completo || 'N/A'}</td>
+                <td style="padding:6px; color:#38bdf8;">${u.email || 'N/A'}</td>
+                <td style="padding:6px; color:#cbd5e1;">${u.empresa || 'Particular'}</td>
+                <td style="padding:6px;"><span class="badge">${p.rol}</span></td>
+                <td style="padding:6px; font-size:0.7rem; color:#10b981;">${obtenerEtiquetaContenedoresPorRol(p.rol)}</td>
+                <td style="padding:6px;">
+                    <button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 6px; border-color:#ef4444; color:#fca5a5;" onclick="revocarPermisoProyectoActivo('${p.id}', '${u.nombre_completo}')">Revocar</button>
+                </td>
+            </tr>
+        `;
+    });
+}
+
+async function guardarPermisoProyectoActivo() {
+    const nombre = document.getElementById("teamQuickName")?.value.trim() || "";
+    const email = document.getElementById("teamQuickEmail")?.value.trim().toLowerCase() || "";
+    const empresa = document.getElementById("teamQuickCompany")?.value.trim() || "Particular";
+    const rol = document.getElementById("teamQuickRole")?.value || "CLIENTE";
+
+    if (!nombre || !email || !email.includes("@")) {
+        alert("⚠️ Ingrese nombre completo y correo válido.");
+        return;
+    }
+
+    mostrarProgresoCircular(50, "Guardando usuario y permisos en el proyecto...");
+    try {
+        await asignarPermisosListaUsuarios(activeProjectId, [{
+            nombre_completo: nombre,
+            email: email,
+            empresa: empresa,
+            rol: rol,
+            esTitular: false
+        }]);
+        mostrarProgresoCircular(100, "Acceso habilitado");
+        setTimeout(ocultarProgresoCircular, 200);
+
+        document.getElementById("teamQuickName").value = "";
+        document.getElementById("teamQuickEmail").value = "";
+        document.getElementById("teamQuickCompany").value = "";
+        await cargarTablaEquipoProyectoActivo();
+    } catch (err) {
+        ocultarProgresoCircular();
+        alert("⚠️ Error al asignar permiso: " + err.message);
+    }
+}
+
+async function revocarPermisoProyectoActivo(permisoId, nombreUsuario) {
+    if (!confirm(`¿Revocar el acceso de ${nombreUsuario} a este proyecto?`)) return;
+    const { error } = await supabaseClient.from("permisos_proyecto").delete().eq("id", permisoId);
+    if (error) {
+        alert("Error al revocar: " + error.message);
+    } else {
+        await cargarTablaEquipoProyectoActivo();
+    }
+}
+
