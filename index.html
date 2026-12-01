@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CDE v2.8 | InnovArqZ Soluciones Integrales S.A.S.</title>
+    <title>CDE v3.0 | InnovArqZ Soluciones Integrales S.A.S.</title>
     <link rel="stylesheet" href="styles.css?v=2.8">
     <link rel="stylesheet" href="viewers/viewer.css?v=2.8">
     
@@ -119,11 +119,64 @@
                 grid-template-columns: 1fr;
             }
         }
+
+        .wizard-modal-container {
+            max-width: 820px;
+            width: 96vw;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 1.25rem;
+        }
+        .wizard-steps-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin: 10px 0 12px 0;
+        }
+        .wizard-step-btn {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #94a3b8;
+            padding: 7px 6px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .wizard-step-btn.active {
+            background: rgba(217, 119, 6, 0.18);
+            border-color: var(--accent-copper, #d97706);
+            color: #f8fafc;
+        }
+        .wizard-step-panel {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            flex: 1;
+            padding-right: 4px;
+        }
+        .wizard-step-panel.active {
+            display: flex;
+        }
+        .wizard-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        @media (max-width: 640px) {
+            .wizard-steps-bar { grid-template-columns: repeat(2, 1fr); }
+            .wizard-grid-2 { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
     <header class="navbar">
-        <div class="logo">Innov<span>ArqZ</span> <small>CDE ISO 19650</small><span class="version-badge-nav">v2.8</span></div>
+        <div class="logo">Innov<span>ArqZ</span> <small>CDE ISO 19650</small><span class="version-badge-nav">v3.0</span></div>
         <div style="display: flex; align-items: center; gap: 12px;">
             <div class="user-info" id="userInfo">Acceso Seguro OTP</div>
             <button type="button" id="btnLogoutSession" class="btn-logout-nav" onclick="cerrarSesionCDE()" title="Cerrar sesión actual">🚪 Salir</button>
@@ -167,6 +220,7 @@
                         </div>
                         <div class="action-buttons-group">
                             <button id="btnNewProject" class="btn-secondary" style="display:none;">+ Nuevo Proyecto</button>
+                            <button id="btnProjectTeam" class="btn-secondary" style="display:none; border-color:#38bdf8; color:#38bdf8;" onclick="abrirModalEquipoProyecto()">👥 Equipo y Permisos</button>
                             <button id="btnUploadFile" class="btn-primary" style="display:none;" onclick="openUploadModal()">+ Subir / Anexar Entregable</button>
                         </div>
                     </div>
@@ -261,7 +315,7 @@
         <footer class="cde-footer">
             <span class="cde-footer-line">Plataforma desarrollada por InnovArqZ Soluciones Integrales S.A.S. &copy; 2026.</span>
             <span class="cde-footer-sep">&bull;</span>
-            <span class="cde-footer-line">Todos los derechos reservados &bull; CDE ISO 19650 v2.8.</span>
+            <span class="cde-footer-line">Todos los derechos reservados &bull; CDE ISO 19650 v3.0.</span>
         </footer>
     </div>
 
@@ -789,52 +843,266 @@
         </div>
     </div>
 
-    <!-- MODAL NUEVO PROYECTO -->
+    <!-- MODAL ASISTENTE NUEVO PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.0) -->
     <div id="projectModal" class="modal-hidden">
-        <div class="modal-content card">
-            <h3>Crear Nuevo Proyecto en CDE</h3>
-            <form id="createProjectForm">
-                <label><small>Código Autogenerado:</small></label>
-                <input type="text" id="codigoProj" required readonly>
+        <div class="modal-content card wizard-modal-container">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px;">
+                <div>
+                    <h3 style="color:var(--accent-copper, #d97706); margin:0;">🏗️ Nuevo Proyecto, BEP Paramétrico y Equipo (ISO 19650)</h3>
+                    <small style="color:#94a3b8;">Configure el proyecto, su Plan de Ejecución BIM (BEP), cronograma TIDP y accesos en un solo flujo.</small>
+                </div>
+                <button type="button" onclick="closeProjectModal()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
 
-                <label><small>Cliente:</small></label>
-                <input type="text" id="clienteProj" placeholder="Cliente (Ej: AlcaldiaPasto)" required>
+            <div class="wizard-steps-bar">
+                <button type="button" class="wizard-step-btn active" data-step="1" onclick="irAPasoProyecto(1)">1. Identificación</button>
+                <button type="button" class="wizard-step-btn" data-step="2" onclick="irAPasoProyecto(2)">2. Parámetros BEP</button>
+                <button type="button" class="wizard-step-btn" data-step="3" onclick="irAPasoProyecto(3)">3. Cronograma TIDP</button>
+                <button type="button" class="wizard-step-btn" data-step="4" onclick="irAPasoProyecto(4)">4. Equipo y Permisos</button>
+            </div>
 
-                <label><small>Ubicación:</small></label>
-                <select id="ubicacionSelect" required>
-                    <option value="">-- Seleccionar Ubicación --</option>
-                    <option value="Pasto">Pasto</option>
-                    <option value="Ricaurte">Ricaurte</option>
-                    <option value="Tumaco">Tumaco</option>
-                    <option value="Ipiales">Ipiales</option>
-                    <option value="Mallama">Mallama</option>
-                    <option value="OTRO">Otro...</option>
-                </select>
-                <input type="text" id="ubicacionOtherInput" placeholder="Escriba la ubicación" style="display:none; margin-top:5px;">
+            <form id="createProjectForm" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+                <!-- PASO 1: IDENTIFICACIÓN CONTRACTUAL -->
+                <div id="projectStep1" class="wizard-step-panel active">
+                    <div class="wizard-grid-2">
+                        <div>
+                            <label><small>Código Autogenerado:</small></label>
+                            <input type="text" id="codigoProj" required readonly style="background:#1e293b; color:#38bdf8; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label><small>Cliente / Entidad Contratante:</small></label>
+                            <input type="text" id="clienteProj" placeholder="Ej: DuvanOliva / AlcaldiaPasto" required>
+                        </div>
+                        <div>
+                            <label><small>Ubicación Geográfica:</small></label>
+                            <select id="ubicacionSelect" required>
+                                <option value="">-- Seleccionar Ubicación --</option>
+                                <option value="Pasto">Pasto</option>
+                                <option value="Ricaurte">Ricaurte</option>
+                                <option value="Tumaco">Tumaco</option>
+                                <option value="Ipiales">Ipiales</option>
+                                <option value="Mallama">Mallama</option>
+                                <option value="OTRO">Otro...</option>
+                            </select>
+                            <input type="text" id="ubicacionOtherInput" placeholder="Escriba la ubicación" style="display:none; margin-top:5px;">
+                        </div>
+                        <div>
+                            <label><small>Tipo de Obra / Plantilla BEP (Precarga inteligente):</small></label>
+                            <select id="tipoSelect" required>
+                                <option value="">-- Seleccionar Tipo / Plantilla --</option>
+                                <option value="ViviendaRural">Vivienda Unifamiliar / Rural</option>
+                                <option value="EdificioResidencial">Edificio Residencial / Multifamiliar</option>
+                                <option value="InfraestructuraVial">Infraestructura Vial / Urbanismo</option>
+                                <option value="EquipamientoEducativo">Equipamiento Educativo / Institucional</option>
+                                <option value="Remodelacion">Remodelación / Adecuación</option>
+                                <option value="Personalizado">Personalizado (En blanco — Manual)</option>
+                                <option value="OTRO">Otro...</option>
+                            </select>
+                            <input type="text" id="tipoOtherInput" placeholder="Escriba el tipo de obra" style="display:none; margin-top:5px;">
+                        </div>
+                    </div>
 
-                <label><small>Tipo de Obra:</small></label>
-                <select id="tipoSelect" required>
-                    <option value="">-- Seleccionar Tipo --</option>
-                    <option value="EdificioResidencial">Edificio Residencial</option>
-                    <option value="InfraestructuraVial">Infraestructura Vial</option>
-                    <option value="EquipamientoEducativo">Equipamiento Educativo</option>
-                    <option value="Remodelacion">Remodelación</option>
-                    <option value="OTRO">Otro...</option>
-                </select>
-                <input type="text" id="tipoOtherInput" placeholder="Escriba el tipo de obra" style="display:none; margin-top:5px;">
+                    <div class="wizard-grid-2">
+                        <div>
+                            <label><small>Fecha de Inicio Contractual:</small></label>
+                            <input type="date" id="bepFechaInicio" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+                        </div>
+                        <div>
+                            <label><small>Plazo Estimado (Días calendario):</small></label>
+                            <input type="number" id="bepPlazoDias" value="30" min="1" max="1825" onchange="recalcularFechasPlantillaTidp()" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+                        </div>
+                    </div>
 
-                <div class="modal-actions" style="margin-top:15px;">
+                    <div style="background:rgba(56, 189, 248, 0.08); border:1px solid #334155; border-radius:6px; padding:8px 10px; font-size:0.76rem; color:#cbd5e1;">
+                        💡 Al seleccionar el <strong>Tipo de Obra</strong>, los Pasos 2 y 3 se precargarán automáticamente con los estándares de <strong>InnovArqZ</strong> (editable o personalizable manualmente en cada pestaña).
+                    </div>
+                </div>
+
+                <!-- PASO 2: PARÁMETROS TÉCNICOS DEL BEP -->
+                <div id="projectStep2" class="wizard-step-panel">
+                    <div class="wizard-grid-2">
+                        <div>
+                            <label><small>Sistema de Coordenadas y Datum:</small></label>
+                            <input type="text" id="bepCoordenadas" value="MAGNA-SIRGAS / Origen Nacional (EPSG:9377)">
+                        </div>
+                        <div>
+                            <label><small>Unidades y Precisión de Modelado:</small></label>
+                            <input type="text" id="bepUnidades" value="Metros (m) — Precisión 0.001">
+                        </div>
+                        <div>
+                            <label><small>Nivel de Desarrollo Objetivo (LOD / LOI):</small></label>
+                            <input type="text" id="bepLod" value="LOD 300 / LOD 350">
+                        </div>
+                        <div>
+                            <label><small>Tolerancia Detección de Colisiones (Clash):</small></label>
+                            <input type="text" id="bepClash" value="10 mm críticas / 25 mm menores">
+                        </div>
+                        <div>
+                            <label><small>Software Nativo Autorizado:</small></label>
+                            <input type="text" id="bepSoftware" value="Revit, AutoCAD, Civil 3D, IFC 2x3 / IFC 4">
+                        </div>
+                        <div>
+                            <label><small>Códigos de Nivel ISO (separados por coma):</small></label>
+                            <input type="text" id="bepNiveles" value="SB1, ZZ, 01, 02, RF">
+                        </div>
+                    </div>
+
+                    <div class="wizard-grid-2">
+                        <div>
+                            <label><small>Rondas de Ajuste Incluidas (antes de Orden de Cambio):</small></label>
+                            <input type="number" id="bepRondasMax" value="2" min="0" max="20">
+                        </div>
+                        <div style="display:flex; align-items:flex-end;">
+                            <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#10b981; cursor:pointer; padding-bottom:6px;">
+                                <input type="checkbox" id="bepGenerarPdfCheck" checked>
+                                Generar y custodiar PDF oficial del BEP en 03_PUBLISHED
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label><small>Alcance Técnico y Delimitación Normativa del Contrato:</small></label>
+                        <textarea id="bepAlcance" rows="3" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; font-size:0.78rem;">Modelado paramétrico BIM bajo estándar ISO 19650-2, coordinación espacial multidisciplinar y entrega de expediente planimétrico según alcance contractual.</textarea>
+                    </div>
+                </div>
+
+                <!-- PASO 3: CRONOGRAMA DE ENTREGABLES (TIDP) -->
+                <div id="projectStep3" class="wizard-step-panel">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                        <span style="font-size:0.78rem; color:#f8fafc; font-weight:bold;">📅 Matriz de Hitos y Entregables Esperados (TIDP)</span>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn-secondary" style="font-size:0.72rem; padding:4px 8px;" onclick="limpiarTablaTidpWizard()">🧹 Vaciar Tabla</button>
+                            <button type="button" class="btn-primary" style="font-size:0.72rem; padding:4px 10px; background:#0284c7;" onclick="agregarFilaTidpWizard()">➕ Añadir Hito Manual</button>
+                        </div>
+                    </div>
+
+                    <div style="overflow-x:auto; border:1px solid #334155; border-radius:6px; background:#0b1120; max-height:260px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.74rem; min-width:660px;">
+                            <thead>
+                                <tr style="background:#0f172a; color:#94a3b8; text-align:left;">
+                                    <th style="padding:6px; width:28px;">Act.</th>
+                                    <th style="padding:6px;">Hito / Fase</th>
+                                    <th style="padding:6px;">Raíz ISO (5 campos)</th>
+                                    <th style="padding:6px;">Descripción</th>
+                                    <th style="padding:6px;">Meta</th>
+                                    <th style="padding:6px;">Fecha Límite</th>
+                                    <th style="padding:6px; width:30px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tidpWizardTableBody"></tbody>
+                        </table>
+                    </div>
+                    <small style="color:#94a3b8; font-size:0.72rem;">El CDE cruzará automáticamente la <strong>Raíz ISO (5 campos)</strong> contra los archivos cargados en la bitácora.</small>
+                </div>
+
+                <!-- PASO 4: EQUIPO Y PERMISOS UNIFICADOS -->
+                <div id="projectStep4" class="wizard-step-panel">
+                    <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 10px;">
+                        <span style="font-size:0.74rem; color:#38bdf8; font-weight:bold; display:block; margin-bottom:6px;">A. Vincular Usuario Ya Registrado en el Directorio CDE</span>
+                        <div style="display:grid; grid-template-columns: 2fr 1.4fr auto; gap:6px; align-items:center;">
+                            <select id="wizardExistingUserSelect" style="font-size:0.76rem; padding:6px;">
+                                <option value="">-- Seleccionar usuario existente --</option>
+                            </select>
+                            <select id="wizardExistingUserRole" style="font-size:0.76rem; padding:6px;">
+                                <option value="CLIENTE">CLIENTE (PUBLISHED)</option>
+                                <option value="MODELADOR">MODELADOR (WIP + SHARED)</option>
+                                <option value="REVISOR_EXTERNO">REVISOR EXTERNO (SHARED + PUB)</option>
+                                <option value="SUPER_ADMIN">SUPER_ADMIN (Acceso Total)</option>
+                            </select>
+                            <button type="button" class="btn-secondary" style="font-size:0.74rem; padding:6px 10px; border-color:#38bdf8; color:#38bdf8;" onclick="vincularUsuarioExistenteWizard()">+ Vincular</button>
+                        </div>
+                    </div>
+
+                    <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 10px;">
+                        <span style="font-size:0.74rem; color:#10b981; font-weight:bold; display:block; margin-bottom:6px;">B. Registrar Nuevo Usuario (Cliente o Especialista) y Asignar</span>
+                        <div style="display:grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr auto; gap:6px; align-items:center;">
+                            <input type="text" id="wizNewUserName" placeholder="Nombre completo" style="font-size:0.74rem; padding:6px;">
+                            <input type="email" id="wizNewUserEmail" placeholder="Correo (OTP)" style="font-size:0.74rem; padding:6px;">
+                            <input type="text" id="wizNewUserCompany" placeholder="Empresa / Particular" style="font-size:0.74rem; padding:6px;">
+                            <select id="wizNewUserRole" style="font-size:0.74rem; padding:6px;">
+                                <option value="CLIENTE" selected>CLIENTE</option>
+                                <option value="MODELADOR">MODELADOR</option>
+                                <option value="REVISOR_EXTERNO">REVISOR_EXTERNO</option>
+                                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            </select>
+                            <button type="button" class="btn-primary" style="font-size:0.74rem; padding:6px 10px; background:#10b981;" onclick="agregarNuevoUsuarioWizard()">+ Añadir</button>
+                        </div>
+                    </div>
+
+                    <div style="overflow-x:auto; border:1px solid #334155; border-radius:6px; background:#0b1120; max-height:175px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.74rem;">
+                            <thead>
+                                <tr style="background:#0f172a; color:#94a3b8; text-align:left;">
+                                    <th style="padding:6px;">Participante</th>
+                                    <th style="padding:6px;">Correo (OTP)</th>
+                                    <th style="padding:6px;">Empresa</th>
+                                    <th style="padding:6px;">Rol ISO</th>
+                                    <th style="padding:6px;">Contenedores</th>
+                                    <th style="padding:6px; width:30px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="wizardTeamTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- BARRA INFERIOR DE NAVEGACIÓN DEL ASISTENTE -->
+                <div class="modal-actions" style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #334155; padding-top:10px; margin-top:10px;">
                     <button type="button" class="btn-secondary" onclick="closeProjectModal()">Cancelar</button>
-                    <button type="submit" class="btn-primary">Crear en Drive y CDE</button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" id="btnWizardPrev" class="btn-secondary" style="display:none;" onclick="navegarPasoProyecto(-1)">← Anterior</button>
+                        <button type="button" id="btnWizardNext" class="btn-primary" style="background:#0284c7;" onclick="navegarPasoProyecto(1)">Siguiente →</button>
+                        <button type="submit" id="btnWizardSubmit" class="btn-primary" style="display:none; background:#10b981;">🚀 Crear Proyecto, BEP y Activar Accesos</button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- MÓDULOS DE VISORES, DOCUMENTOS Y NÚCLEO CDE (v2.8) -->
-    <script src="viewers/viewer-ifc.js?v=2.8"></script>
-    <script src="viewers/viewer-manager.js?v=2.8"></script>
-    <script src="documents/acta-generator.js?v=2.8"></script>
-    <script src="app.js?v=2.8"></script>
+    <!-- MODAL GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.0) -->
+    <div id="projectTeamModal" class="modal-hidden" onclick="if(event.target===this) closeProjectTeamModal();">
+        <div class="modal-content card" style="max-width: 760px; width: 95vw; max-height: 88vh; display: flex; flex-direction: column;" onclick="event.stopPropagation();">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px; margin-bottom:10px;">
+                <h3 id="projectTeamModalTitle" style="color:#38bdf8; margin:0;">👥 Equipo y Permisos del Proyecto</h3>
+                <button type="button" onclick="closeProjectTeamModal()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr auto; gap:6px; margin-bottom:10px; background:#0f172a; padding:8px; border-radius:6px; border:1px solid #334155;">
+                <input type="text" id="teamQuickName" placeholder="Nombre completo" style="font-size:0.75rem; padding:6px;">
+                <input type="email" id="teamQuickEmail" placeholder="Correo electrónico (OTP)" style="font-size:0.75rem; padding:6px;">
+                <input type="text" id="teamQuickCompany" placeholder="Empresa / Entidad" style="font-size:0.75rem; padding:6px;">
+                <select id="teamQuickRole" style="font-size:0.75rem; padding:6px;">
+                    <option value="CLIENTE">CLIENTE (PUBLISHED)</option>
+                    <option value="MODELADOR">MODELADOR (WIP + SHARED)</option>
+                    <option value="REVISOR_EXTERNO">REVISOR_EXTERNO</option>
+                    <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                </select>
+                <button type="button" class="btn-primary" style="font-size:0.75rem; padding:6px 12px;" onclick="guardarPermisoProyectoActivo()">Guardar</button>
+            </div>
+
+            <div style="overflow-y:auto; flex:1; border:1px solid #334155; border-radius:6px;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.76rem;">
+                    <thead>
+                        <tr style="background:#0f172a; color:#94a3b8; text-align:left;">
+                            <th style="padding:6px;">Participante</th>
+                            <th style="padding:6px;">Correo (OTP)</th>
+                            <th style="padding:6px;">Empresa</th>
+                            <th style="padding:6px;">Rol ISO</th>
+                            <th style="padding:6px;">Contenedores</th>
+                            <th style="padding:6px;">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activeProjectTeamBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÓDULOS DE VISORES, DOCUMENTOS Y NÚCLEO CDE (v3.0) -->
+    <script src="viewers/viewer-ifc.js?v=3.0"></script>
+    <script src="viewers/viewer-manager.js?v=3.0"></script>
+    <script src="documents/acta-generator.js?v=3.0"></script>
+    <script src="documents/bep-generator.js?v=3.0"></script>
+    <script src="app.js?v=3.0"></script>
 </body>
 </html>
