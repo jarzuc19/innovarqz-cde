@@ -1219,6 +1219,14 @@
                     </div>
                 </div>
 
+                <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px;">
+                    <label><small style="color:#38bdf8; font-weight:bold;">🔗 Vincular Informe 3D / Observación del Hilo como Soporte (Opcional):</small></label>
+                    <select id="ocSoporteSelect" onchange="TidpKpiEngine.alSeleccionarSoporteOC(this.value)" style="width:100%; margin-top:4px; font-size:0.75rem; padding:6px;">
+                        <option value="">-- Ninguno (Orden de Cambio directa sin informe previo) --</option>
+                    </select>
+                    <input type="hidden" id="ocSoporteUrlHidden" value="">
+                </div>
+
                 <div>
                     <label><small>Justificación Técnica y Comparativa frente al BEP Vigente:</small></label>
                     <textarea id="ocJustificacionInput" rows="3" placeholder="Explique qué elementos cambian respecto a la línea base aprobada..." required style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; font-size:0.78rem;"></textarea>
