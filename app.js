@@ -1726,11 +1726,28 @@ async function evaluarNotasTecnicasActivas() {
             enlaceImagen = splitImg[1];
         }
 
+        const esDirectivoHilo = currentUser && (
+            currentUser.cargo.includes("SUPER_ADMIN") ||
+            currentUser.cargo.includes("Director General") ||
+            currentUser.cargo.includes("BIM Manager")
+        );
+        const esEscalableOC = esDirectivoHilo && (tipo === "AJUSTES_SOLICITADOS" || tipo === "CORRECCION_MODELADOR");
+
         let botonesEvidencia = "";
         if (enlaceReporte) {
-            botonesEvidencia = `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 8px; margin-top:4px; border-color:#38bdf8; color:#38bdf8;" onclick="openViewerModal('${enlaceReporte}', 'Reporte_Observacion_3D.pdf')">📑 Ver Informe PDF</button>`;
+            botonesEvidencia += `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 8px; margin-top:4px; border-color:#38bdf8; color:#38bdf8;" onclick="openViewerModal('${enlaceReporte}', 'Reporte_Observacion_3D.pdf')">📑 Ver Informe PDF</button> `;
         } else if (enlaceImagen) {
-            botonesEvidencia = `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 8px; margin-top:4px; border-color:#10b981; color:#10b981;" onclick="openViewerModal('${enlaceImagen}', 'Evidencia_Captura_3D.png')">🖼️ Ver Evidencia 3D</button>`;
+            botonesEvidencia += `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 8px; margin-top:4px; border-color:#10b981; color:#10b981;" onclick="openViewerModal('${enlaceImagen}', 'Evidencia_Captura_3D.png')">🖼️ Ver Evidencia 3D</button> `;
+        }
+        if (esEscalableOC) {
+            const payloadEscalar = encodeURIComponent(JSON.stringify({
+                logId: n.id,
+                asunto: asunto,
+                detalle: detalleConEnlaces,
+                enlaceReporte: enlaceReporte || enlaceImagen || "",
+                fecha: n.version || ""
+            }));
+            botonesEvidencia += `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 8px; margin-top:4px; border-color:#d97706; color:#fbbf24;" onclick="escalarObservacionAOrdenCambio('${payloadEscalar}')" title="Si esta observación implica cambio de alcance, plazo o valor, escálela a Orden de Cambio">⚠️ Escalar a OC</button>`;
         }
 
         html += `
@@ -1771,6 +1788,18 @@ async function evaluarNotasTecnicasActivas() {
     if (btnCorregirModelador) {
         btnCorregirModelador.style.display = esRevisor ? "inline-block" : "none";
         btnCorregirModelador.onclick = openRevisorInstructionModal;
+    }
+}
+
+
+function escalarObservacionAOrdenCambio(encodedPayload) {
+    try {
+        const datos = JSON.parse(decodeURIComponent(encodedPayload));
+        if (window.TidpKpiEngine && typeof window.TidpKpiEngine.abrirModalNuevaOrdenCambio === "function") {
+            window.TidpKpiEngine.abrirModalNuevaOrdenCambio(datos);
+        }
+    } catch (e) {
+        console.error("Error al escalar observación a OC:", e);
     }
 }
 
