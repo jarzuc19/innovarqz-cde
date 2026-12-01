@@ -1102,6 +1102,95 @@
         </div>
     </div>
 
+    <!-- MODAL EDICIÓN DE BEP Y CRONOGRAMA TIDP (PROYECTOS EXISTENTES - v3.0) -->
+    <div id="editBepTidpModal" class="modal-hidden" onclick="if(event.target===this) TidpKpiEngine.cerrarModalEditarBepTidp();">
+        <div class="modal-content card" style="max-width: 820px; width: 96vw; max-height: 92vh; display: flex; flex-direction: column;" onclick="event.stopPropagation();">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px; margin-bottom:10px;">
+                <div>
+                    <h3 style="color:#38bdf8; margin:0;">⚙️ Editar Plan de Ejecución BIM (BEP) y Cronograma TIDP</h3>
+                    <small style="color:#94a3b8;">Ajuste los parámetros técnicos o hitos programados y recompile el PDF oficial si lo requiere.</small>
+                </div>
+                <button type="button" onclick="TidpKpiEngine.cerrarModalEditarBepTidp()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
+            </div>
+
+            <form onsubmit="TidpKpiEngine.guardarEdicionBepTidp(event)" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px; padding-right:4px;">
+                <div class="wizard-grid-2">
+                    <div>
+                        <label><small>Versión BEP Vigente:</small></label>
+                        <input type="text" id="editBepVersionInput" value="A1" style="font-weight:bold; color:#d97706;">
+                    </div>
+                    <div>
+                        <label><small>Sistema de Coordenadas y Datum:</small></label>
+                        <input type="text" id="editBepCoordenadasInput">
+                    </div>
+                    <div>
+                        <label><small>Unidades y Precisión:</small></label>
+                        <input type="text" id="editBepUnidadesInput">
+                    </div>
+                    <div>
+                        <label><small>Nivel de Desarrollo Objetivo (LOD):</small></label>
+                        <input type="text" id="editBepLodInput">
+                    </div>
+                    <div>
+                        <label><small>Tolerancia Clash Detection:</small></label>
+                        <input type="text" id="editBepClashInput">
+                    </div>
+                    <div>
+                        <label><small>Software Autorizado:</small></label>
+                        <input type="text" id="editBepSoftwareInput">
+                    </div>
+                    <div>
+                        <label><small>Códigos de Nivel ISO (separados por coma):</small></label>
+                        <input type="text" id="editBepNivelesInput">
+                    </div>
+                    <div>
+                        <label><small>Rondas de Ajuste Incluidas:</small></label>
+                        <input type="number" id="editBepRondasInput" min="0" max="20">
+                    </div>
+                </div>
+
+                <div>
+                    <label><small>Alcance Técnico y Delimitación Normativa:</small></label>
+                    <textarea id="editBepAlcanceInput" rows="2" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; font-size:0.78rem;"></textarea>
+                </div>
+
+                <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <small style="color:#f8fafc; font-weight:bold;">📅 Matriz de Hitos y Entregables Programados (TIDP):</small>
+                        <button type="button" class="btn-primary" style="font-size:0.7rem; padding:3px 9px; background:#0284c7;" onclick="TidpKpiEngine.agregarFilaEditTidp()">+ Añadir Hito</button>
+                    </div>
+                    <div style="overflow-x:auto; max-height:210px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.72rem; min-width:640px;">
+                            <thead>
+                                <tr style="color:#94a3b8; text-align:left; border-bottom:1px solid #334155;">
+                                    <th style="padding:4px;">Hito / Fase</th>
+                                    <th style="padding:4px;">Raíz ISO (5 campos)</th>
+                                    <th style="padding:4px;">Descripción</th>
+                                    <th style="padding:4px;">Meta</th>
+                                    <th style="padding:4px;">Fecha Límite</th>
+                                    <th style="padding:4px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="editTidpTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:0.76rem; color:#10b981; cursor:pointer;">
+                        <input type="checkbox" id="editBepRecompilarPdfCheck" checked>
+                        Recompilar y actualizar el PDF oficial del BEP en 03_PUBLISHED (archivando versión anterior en 04_ARCHIVED)
+                    </label>
+                </div>
+
+                <div class="modal-actions" style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #334155; padding-top:10px;">
+                    <button type="button" class="btn-secondary" onclick="TidpKpiEngine.cerrarModalEditarBepTidp()">Cancelar</button>
+                    <button type="submit" id="btnSaveEditBepTidp" class="btn-primary" style="background:#10b981;">💾 Guardar Cambios BEP / TIDP</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL EMISIÓN DE ORDEN DE CAMBIO (DIRECTOR / BIM MANAGER - v3.0) -->
     <div id="changeOrderCreateModal" class="modal-hidden" onclick="if(event.target===this) TidpKpiEngine.cerrarModalNuevaOrdenCambio();">
         <div class="modal-content card" style="max-width: 720px; width: 95vw; max-height: 90vh; display: flex; flex-direction: column;" onclick="event.stopPropagation();">
