@@ -385,7 +385,97 @@
     // =========================================================================
     // 2. CREACIÓN DE ORDEN DE CAMBIO (DIRECTOR / BIM MANAGER)
     // =========================================================================
-    function abrirModalNuevaOrdenCambio() {
+    let cachedSoportesTecnicosOC = [];
+
+    async function cargarOpcionesSoporteOC() {
+        const select = document.getElementById("ocSoporteSelect");
+        const proyId = getProjectId();
+        const db = getDb();
+        if (!select || !proyId || !db) return;
+
+        select.innerHTML = `<option value="">-- Ninguno (Orden de Cambio directa sin informe previo) --</option>`;
+        cachedSoportesTecnicosOC = [];
+
+        const { data: logs } = await db
+            .from("audit_logs")
+            .select("*")
+            .eq("proyecto_id", proyId)
+            .eq("activo", true)
+            .order("id", { ascending: false })
+            .limit(40);
+
+        (logs || []).forEach(l => {
+            const nom = l.archivo_nombre || "";
+            const url = l.drive_file_url || "";
+            if (nom.includes("_OLD_") || nom.includes("_RETIRED_")) return;
+
+            if (nom.startsWith("NOTA_TECNICA_AJUSTES_SOLICITADOS") || nom.startsWith("NOTA_TECNICA_CORRECCION_MODELADOR")) {
+                const partes = url.split(" | Detalle: ");
+                const asunto = partes[0] || nom;
+                let detalle = partes[1] || "";
+                let enlacePdf = "";
+                if (detalle.includes(" | Reporte: ")) {
+                    const sp = detalle.split(" | Reporte: ");
+                    detalle = sp[0];
+                    enlacePdf = sp[1];
+                } else if (detalle.includes(" | Imagen: ")) {
+                    const sp = detalle.split(" | Imagen: ");
+                    detalle = sp[0];
+                    enlacePdf = sp[1];
+                }
+                const itemId = `NOTA_${l.id}`;
+                cachedSoportesTecnicosOC.push({
+                    id: itemId,
+                    etiqueta: `[Hilo Técnico] ${asunto} (${l.version || ""})`,
+                    asunto: asunto,
+                    detalle: detalle,
+                    referencia: enlacePdf ? `Observacion Hilo (${l.version}) | Evidencia: ${enlacePdf}` : `Observacion Hilo (${l.version})`,
+                    url: enlacePdf
+                });
+            }
+            else if (nom.includes("_INF_") && !nom.includes("_INF_LOG_") && nom.toLowerCase().endsWith(".pdf")) {
+                const itemId = `INF_${l.id}`;
+                cachedSoportesTecnicosOC.push({
+                    id: itemId,
+                    etiqueta: `[Informe 3D PDF] ${nom} (${l.version || ""})`,
+                    asunto: `Alcance derivado de informe técnico ${nom}`,
+                    detalle: `Sustentado en el informe de inspección técnica ${nom} registrado el ${l.version || ""}.`,
+                    referencia: `${nom} (${url})`,
+                    url: url
+                });
+            }
+        });
+
+        cachedSoportesTecnicosOC.forEach(item => {
+            select.innerHTML += `<option value="${item.id}">${item.etiqueta}</option>`;
+        });
+    }
+
+    function alSeleccionarSoporteOC(itemId) {
+        const hiddenUrl = document.getElementById("ocSoporteUrlHidden");
+        const tituloInp = document.getElementById("ocTituloInput");
+        const justInp = document.getElementById("ocJustificacionInput");
+
+        if (!itemId) {
+            if (hiddenUrl) hiddenUrl.value = "";
+            return;
+        }
+        const found = cachedSoportesTecnicosOC.find(x => x.id === itemId);
+        if (!found) return;
+
+        if (hiddenUrl) hiddenUrl.value = found.referencia;
+        if (tituloInp && !tituloInp.value.trim()) {
+            tituloInp.value = found.asunto;
+        }
+        if (justInp) {
+            const prefijo = `[Soporte Técnico: ${found.referencia}]\n`;
+            if (!justInp.value.includes("[Soporte Técnico:")) {
+                justInp.value = prefijo + (found.detalle || justInp.value);
+            }
+        }
+    }
+
+    async function abrirModalNuevaOrdenCambio(datosPrecarga = null) {
         if (!getProjectId()) return;
         if (typeof registrarAperturaModalEnHistorial === "function") {
             registrarAperturaModalEnHistorial("changeOrderCreateModal");
@@ -395,8 +485,35 @@
         const inputNum = document.getElementById("ocNumeroInput");
         if (inputNum) inputNum.value = `OC-${nextNum}`;
 
+        const tituloInp = document.getElementById("ocTituloInput");
+        const justInp = document.getElementById("ocJustificacionInput");
+        const hiddenUrl = document.getElementById("ocSoporteUrlHidden");
+        if (tituloInp) tituloInp.value = "";
+        if (justInp) justInp.value = "";
+        if (hiddenUrl) hiddenUrl.value = "";
+
         const tbodyNewHitos = document.getElementById("ocNewMilestonesBody");
         if (tbodyNewHitos) tbodyNewHitos.innerHTML = "";
+
+        await cargarOpcionesSoporteOC();
+
+        if (datosPrecarga) {
+            if (tituloInp && datosPrecarga.asunto) tituloInp.value = datosPrecarga.asunto;
+            const refTexto = datosPrecarga.enlaceReporte
+                ? `Observacion Hilo (${datosPrecarga.fecha || ""}) | Reporte: ${datosPrecarga.enlaceReporte}`
+                : `Observacion Hilo (${datosPrecarga.fecha || ""})`;
+            if (hiddenUrl) hiddenUrl.value = refTexto;
+            if (justInp) {
+                justInp.value = `[Soporte Técnico: ${refTexto}]\n${datosPrecarga.detalle || ""}`;
+            }
+            const select = document.getElementById("ocSoporteSelect");
+            if (select && datosPrecarga.logId) {
+                const targetVal = `NOTA_${datosPrecarga.logId}`;
+                if (Array.from(select.options).some(o => o.value === targetVal)) {
+                    select.value = targetVal;
+                }
+            }
+        }
 
         const modal = document.getElementById("changeOrderCreateModal");
         if (modal) {
@@ -683,10 +800,14 @@
                 .eq("id", proyId)
                 .single();
 
+            let soporteDetectado = "";
+            const matchSoporte = (activeOcPendingApproval.justificacion_tecnica || "").match(/\[Soporte Técnico:\s*([^\]]+)\]/);
+            if (matchSoporte) soporteDetectado = matchSoporte[1].trim();
+
             const ocPdf = await window.OcGenerator.generarDocumentoOrdenCambio({
                 proyecto: proyInfo || { codigo_proyecto: proyCode },
                 bep: cachedBep || { version_bep: "A1" },
-                oc: activeOcPendingApproval,
+                oc: { ...activeOcPendingApproval, soporte_tecnico_ref: soporteDetectado },
                 hitosNuevos: hitosDeEstaOc,
                 firmante: {
                     nombre: nombreFirmante,
@@ -1103,6 +1224,7 @@
     window.TidpKpiEngine = {
         cargarYRenderizarTableroTidpKpi,
         abrirModalNuevaOrdenCambio,
+        alSeleccionarSoporteOC,
         cerrarModalNuevaOrdenCambio,
         agregarFilaEntregableOC,
         guardarNuevaOrdenCambio,
