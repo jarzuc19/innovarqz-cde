@@ -163,8 +163,20 @@ document.addEventListener("DOMContentLoaded", () => {
                 clientCard.style.display = mostrarCard ? "block" : "none";
             }
 
-            renderizarBarraSubcarpetas();
-            loadFiles();
+            const tidpPanel = document.getElementById("tidpKpiDashboardContainer");
+            const filesCard = document.getElementById("mainFilesTableCard");
+            const subBar = document.getElementById("subcarpetas-bar");
+            if (activeTab === "TIDP_KPI") {
+                if (filesCard) filesCard.style.display = "none";
+                if (subBar) subBar.style.display = "none";
+                if (tidpPanel) tidpPanel.style.display = "block";
+                if (window.TidpKpiEngine) window.TidpKpiEngine.cargarYRenderizarTableroTidpKpi();
+            } else {
+                if (tidpPanel) tidpPanel.style.display = "none";
+                if (filesCard) filesCard.style.display = "block";
+                renderizarBarraSubcarpetas();
+                loadFiles();
+            }
         });
     });
 
@@ -852,6 +864,18 @@ function cerrarCualquierModalAbierto(triggerHistoryBack = true) {
         seCerro = true;
     }
 
+    const ocCreateM = document.getElementById("changeOrderCreateModal");
+    if (ocCreateM && (ocCreateM.style.display === "flex" || ocCreateM.classList.contains("modal-overlay"))) {
+        if (window.TidpKpiEngine) window.TidpKpiEngine.cerrarModalNuevaOrdenCambio(false);
+        seCerro = true;
+    }
+
+    const ocSignM = document.getElementById("changeOrderSignModal");
+    if (ocSignM && (ocSignM.style.display === "flex" || ocSignM.classList.contains("modal-overlay"))) {
+        if (window.TidpKpiEngine) window.TidpKpiEngine.cerrarModalFirmaOrdenCambio(false);
+        seCerro = true;
+    }
+
     const ptModal = document.getElementById("projectTeamModal");
     if (ptModal && (ptModal.style.display === "flex" || ptModal.classList.contains("modal-overlay"))) {
         closeProjectTeamModal(false);
@@ -877,6 +901,7 @@ function validarAccesoPestana(tabName) {
     if (tabName === "02_SHARED") return !!userPermissions.permiso_shared;
     if (tabName === "03_PUBLISHED") return !!userPermissions.permiso_published;
     if (tabName === "04_ARCHIVED") return !!userPermissions.permiso_wip;
+    if (tabName === "TIDP_KPI") return true;
     return false;
 }
 
@@ -1577,6 +1602,11 @@ async function handleProjectChange(e) {
     actualizarOpcionesExtensionDrive();
 
     aplicarRestriccionPestanasVisuales();
+    const tidpPanel = document.getElementById("tidpKpiDashboardContainer");
+    const filesCard = document.getElementById("mainFilesTableCard");
+    if (tidpPanel) tidpPanel.style.display = "none";
+    if (filesCard) filesCard.style.display = "block";
+
     renderizarBarraSubcarpetas();
     actualizarBarraAccionesPorLote();
     evaluarNotasTecnicasActivas();
