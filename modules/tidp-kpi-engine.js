@@ -274,6 +274,7 @@
                         ${bep && bep.url_pdf_bep ? `<a href="${bep.url_pdf_bep}" target="_blank" style="margin-left:8px; font-size:0.72rem; color:#38bdf8; text-decoration:none;">📄 Abrir PDF Oficial BEP</a>` : ''}
                     </div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        ${esAdmin ? `<button type="button" class="btn-secondary" style="font-size:0.72rem; padding:4px 10px; border-color:#38bdf8; color:#38bdf8;" onclick="TidpKpiEngine.abrirModalEditarBepTidp()">⚙️ Editar BEP / TIDP</button>` : ''}
                         ${esAdmin ? `<button type="button" class="btn-secondary" style="font-size:0.72rem; padding:4px 10px; border-color:#d97706; color:#fbbf24;" onclick="TidpKpiEngine.abrirModalNuevaOrdenCambio()">⚠️ Registrar Orden de Cambio (OC)</button>` : ''}
                     </div>
                 </div>
@@ -792,6 +793,296 @@
         }
     }
 
+
+    // =========================================================================
+    // 4. EDICIÓN DIRECTA DE BEP Y CRONOGRAMA TIDP (PROYECTOS EXISTENTES - v3.0)
+    // =========================================================================
+    let editTidpDraftRows = [];
+
+    function abrirModalEditarBepTidp() {
+        if (!window.activeProjectId) return;
+        if (typeof window.registrarAperturaModalEnHistorial === "function") {
+            window.registrarAperturaModalEnHistorial("editBepTidpModal");
+        }
+
+        const bep = cachedBep || {};
+        document.getElementById("editBepVersionInput").value = bep.version_bep || "A1";
+        document.getElementById("editBepCoordenadasInput").value = bep.sistema_coordenadas || "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)";
+        document.getElementById("editBepUnidadesInput").value = bep.unidades_modelado || "Metros (m) — Precisión 0.001";
+        document.getElementById("editBepLodInput").value = bep.lod_objetivo || "LOD 300 / LOD 350";
+        document.getElementById("editBepClashInput").value = bep.tolerancia_clash || "10 mm críticas / 25 mm menores";
+        document.getElementById("editBepSoftwareInput").value = bep.software_autorizado || "Revit, AutoCAD, Civil 3D, IFC 2x3 / IFC 4";
+        document.getElementById("editBepNivelesInput").value = Array.isArray(bep.niveles_oficiales)
+            ? bep.niveles_oficiales.join(", ")
+            : (bep.niveles_oficiales || "SB1, ZZ, 01, 02, RF");
+        document.getElementById("editBepRondasInput").value = bep.rondas_ajuste_max !== undefined ? bep.rondas_ajuste_max : 2;
+        document.getElementById("editBepAlcanceInput").value = bep.alcance_general || "";
+
+        editTidpDraftRows = (cachedMilestones || []).map(m => ({
+            id: m.id,
+            fase_hito: m.fase_hito || "",
+            raiz_iso_esperada: m.raiz_iso_esperada || "",
+            descripcion_entregable: m.descripcion_entregable || "",
+            contenedor_meta: m.contenedor_meta || "03_PUBLISHED",
+            fecha_pactada: m.fecha_pactada || obtenerHoyIso(),
+            fecha_pactada_original: m.fecha_pactada_original || m.fecha_pactada || obtenerHoyIso(),
+            estado_manual: m.estado_manual || "AUTO"
+        }));
+
+        renderizarTablaEditTidp();
+
+        const modal = document.getElementById("editBepTidpModal");
+        if (modal) {
+            modal.style.display = "flex";
+            modal.classList.remove("modal-hidden");
+            modal.classList.add("modal-overlay");
+        }
+    }
+
+    function cerrarModalEditarBepTidp(triggerHistory = true) {
+        const modal = document.getElementById("editBepTidpModal");
+        if (modal) {
+            modal.style.display = "none";
+            modal.classList.remove("modal-overlay");
+            modal.classList.add("modal-hidden");
+        }
+        if (triggerHistory && window.history.state && window.history.state.modalOpen) {
+            window.history.back();
+        }
+    }
+
+    function renderizarTablaEditTidp() {
+        const tbody = document.getElementById("editTidpTableBody");
+        if (!tbody) return;
+
+        if (editTidpDraftRows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">No hay hitos en este proyecto. Pulse "+ Añadir Hito" para agregar entregables programados.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = "";
+        editTidpDraftRows.forEach((r, idx) => {
+            tbody.innerHTML += `
+                <tr style="border-bottom:1px solid #1e293b;">
+                    <td style="padding:4px;">
+                        <input type="text" value="${r.fase_hito}" onchange="TidpKpiEngine._updateEditRow(${idx}, 'fase_hito', this.value)" style="font-size:0.72rem; padding:4px; width:125px;">
+                    </td>
+                    <td style="padding:4px;">
+                        <input type="text" value="${r.raiz_iso_esperada}" onchange="TidpKpiEngine._updateEditRow(${idx}, 'raiz_iso_esperada', this.value.toUpperCase())" style="font-size:0.72rem; padding:4px; width:165px; color:#38bdf8; font-weight:bold;">
+                    </td>
+                    <td style="padding:4px;">
+                        <input type="text" value="${r.descripcion_entregable}" onchange="TidpKpiEngine._updateEditRow(${idx}, 'descripcion_entregable', this.value)" style="font-size:0.72rem; padding:4px; width:170px;">
+                    </td>
+                    <td style="padding:4px;">
+                        <select onchange="TidpKpiEngine._updateEditRow(${idx}, 'contenedor_meta', this.value)" style="font-size:0.72rem; padding:4px;">
+                            <option value="02_SHARED" ${r.contenedor_meta === "02_SHARED" ? "selected" : ""}>SHARED</option>
+                            <option value="03_PUBLISHED" ${r.contenedor_meta === "03_PUBLISHED" ? "selected" : ""}>PUBLISHED</option>
+                        </select>
+                    </td>
+                    <td style="padding:4px;">
+                        <input type="date" value="${r.fecha_pactada}" onchange="TidpKpiEngine._updateEditRow(${idx}, 'fecha_pactada', this.value)" style="font-size:0.72rem; padding:4px;">
+                    </td>
+                    <td style="padding:4px; text-align:center;">
+                        <button type="button" onclick="TidpKpiEngine.eliminarFilaEditTidp(${idx})" style="background:none; border:none; color:#ef4444; cursor:pointer;">🗑️</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    function _updateEditRow(idx, field, val) {
+        if (editTidpDraftRows[idx]) {
+            editTidpDraftRows[idx][field] = val;
+        }
+    }
+
+    function agregarFilaEditTidp() {
+        const codigo = window.activeProjectCode || "PRY2026-001";
+        const fechaDef = sumarDiasFecha(obtenerHoyIso(), 15);
+        editTidpDraftRows.push({
+            id: null,
+            fase_hito: `Hito ${editTidpDraftRows.length + 1}: Entrega Técnica`,
+            raiz_iso_esperada: `${codigo}_INNO_ZZ_PL_ARQ`,
+            descripcion_entregable: "Entregable programado",
+            contenedor_meta: "03_PUBLISHED",
+            fecha_pactada: fechaDef,
+            fecha_pactada_original: fechaDef,
+            estado_manual: "AUTO"
+        });
+        renderizarTablaEditTidp();
+    }
+
+    function eliminarFilaEditTidp(idx) {
+        editTidpDraftRows.splice(idx, 1);
+        renderizarTablaEditTidp();
+    }
+
+    async function guardarEdicionBepTidp(e) {
+        if (e) e.preventDefault();
+        if (!window.activeProjectId) return;
+
+        const btnSave = document.getElementById("btnSaveEditBepTidp");
+        if (btnSave && btnSave.disabled) return;
+        if (btnSave) btnSave.disabled = true;
+
+        try {
+            if (typeof window.mostrarProgresoCircular === "function") {
+                window.mostrarProgresoCircular(25, "1/3 Actualizando parámetros técnicos del BEP...");
+            }
+
+            const versionBep = document.getElementById("editBepVersionInput")?.value.trim().toUpperCase() || "A1";
+            const nivelesArr = (document.getElementById("editBepNivelesInput")?.value || "ZZ, 01, RF")
+                .split(",")
+                .map(s => s.trim().toUpperCase())
+                .filter(Boolean);
+
+            const bepPayload = {
+                proyecto_id: window.activeProjectId,
+                version_bep: versionBep,
+                plantilla_tipo: cachedBep?.plantilla_tipo || "Personalizado",
+                sistema_coordenadas: document.getElementById("editBepCoordenadasInput")?.value.trim() || "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
+                unidades_modelado: document.getElementById("editBepUnidadesInput")?.value.trim() || "Metros (m) — Precisión 0.001",
+                lod_objetivo: document.getElementById("editBepLodInput")?.value.trim() || "LOD 300 / LOD 350",
+                tolerancia_clash: document.getElementById("editBepClashInput")?.value.trim() || "10 mm críticas / 25 mm menores",
+                software_autorizado: document.getElementById("editBepSoftwareInput")?.value.trim() || "Revit, AutoCAD, Civil 3D, IFC 2x3 / IFC 4",
+                niveles_oficiales: nivelesArr,
+                rondas_ajuste_max: parseInt(document.getElementById("editBepRondasInput")?.value || "2", 10) || 2,
+                alcance_general: document.getElementById("editBepAlcanceInput")?.value.trim() || "",
+                actualizado_en: new Date().toISOString()
+            };
+
+            const { error: errBep } = await window.supabaseClient
+                .from("project_bep")
+                .upsert([bepPayload], { onConflict: "proyecto_id" });
+            if (errBep) throw errBep;
+
+            if (typeof window.mostrarProgresoCircular === "function") {
+                window.mostrarProgresoCircular(55, "2/3 Sincronizando cronograma de hitos TIDP...");
+            }
+
+            // Eliminar hitos que fueron quitados en la edición
+            const idsConservados = new Set(editTidpDraftRows.filter(r => r.id).map(r => r.id));
+            const idsAEliminar = (cachedMilestones || []).filter(m => !idsConservados.has(m.id)).map(m => m.id);
+            if (idsAEliminar.length > 0) {
+                await window.supabaseClient.from("project_milestones").delete().in("id", idsAEliminar);
+            }
+
+            // Actualizar existentes e insertar nuevos
+            const hitosValidos = editTidpDraftRows.filter(r => r.raiz_iso_esperada && r.fecha_pactada);
+            for (const r of hitosValidos) {
+                const raizLimpia = r.raiz_iso_esperada.trim().toUpperCase();
+                const partes = raizLimpia.split("_");
+                const disc = partes.length >= 5 ? partes[4] : "ARQ";
+
+                if (r.id) {
+                    await window.supabaseClient
+                        .from("project_milestones")
+                        .update({
+                            fase_hito: r.fase_hito.trim(),
+                            raiz_iso_esperada: raizLimpia,
+                            descripcion_entregable: r.descripcion_entregable.trim(),
+                            disciplina: disc,
+                            contenedor_meta: r.contenedor_meta || "03_PUBLISHED",
+                            fecha_pactada: r.fecha_pactada
+                        })
+                        .eq("id", r.id);
+                } else {
+                    await window.supabaseClient
+                        .from("project_milestones")
+                        .insert([{
+                            proyecto_id: window.activeProjectId,
+                            fase_hito: r.fase_hito.trim(),
+                            raiz_iso_esperada: raizLimpia,
+                            descripcion_entregable: r.descripcion_entregable.trim(),
+                            disciplina: disc,
+                            contenedor_meta: r.contenedor_meta || "03_PUBLISHED",
+                            fecha_pactada: r.fecha_pactada,
+                            fecha_pactada_original: r.fecha_pactada,
+                            estado_manual: "AUTO"
+                        }]);
+                }
+            }
+
+            // Recompilar PDF oficial del BEP si el checkbox está marcado
+            const recompilarPdf = document.getElementById("editBepRecompilarPdfCheck")?.checked;
+            if (recompilarPdf && window.BepGenerator && typeof window.BepGenerator.generarDocumentoBEP === "function") {
+                if (typeof window.mostrarProgresoCircular === "function") {
+                    window.mostrarProgresoCircular(80, "3/3 Recompilando PDF oficial del BEP en 03_PUBLISHED...");
+                }
+
+                const [resProy, resPerms] = await Promise.all([
+                    window.supabaseClient.from("proyectos").select("*").eq("id", window.activeProjectId).single(),
+                    window.supabaseClient.from("permisos_proyecto").select("rol, usuarios(nombre_completo, email)").eq("proyecto_id", window.activeProjectId)
+                ]);
+
+                const participantesLista = (resPerms.data || []).map(p => ({
+                    nombre_completo: p.usuarios?.nombre_completo || "Participante",
+                    email: p.usuarios?.email || "",
+                    rol: p.rol || "CLIENTE"
+                }));
+
+                const bepPdf = await window.BepGenerator.generarDocumentoBEP({
+                    proyecto: resProy.data || { codigo_proyecto: window.activeProjectCode },
+                    bep: bepPayload,
+                    milestones: hitosValidos,
+                    participantes: participantesLista,
+                    director: window.currentUser || {}
+                });
+
+                const resUploadBep = await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        accion: "IMPORTAR_LOTE",
+                        proyecto_id: window.activeProjectId,
+                        codigo_proyecto: window.activeProjectCode,
+                        usuario_nombre: window.currentUser?.nombre_completo || "Director BIM",
+                        items: [{
+                            nombre_iso: bepPdf.fileName,
+                            estado_destino: "03_PUBLISHED",
+                            tipo_carga: "DIRECTA",
+                            file_base64: bepPdf.base64,
+                            mime_type: "application/pdf"
+                        }]
+                    })
+                });
+                const dataUp = await resUploadBep.json();
+                if (dataUp.status === "success") {
+                    const { data: logBep } = await window.supabaseClient
+                        .from("audit_logs")
+                        .select("drive_file_url")
+                        .eq("proyecto_id", window.activeProjectId)
+                        .eq("archivo_nombre", bepPdf.fileName)
+                        .order("id", { ascending: false })
+                        .limit(1)
+                        .single();
+                    if (logBep && logBep.drive_file_url) {
+                        await window.supabaseClient
+                            .from("project_bep")
+                            .update({ url_pdf_bep: logBep.drive_file_url })
+                            .eq("proyecto_id", window.activeProjectId);
+                    }
+                }
+            }
+
+            if (typeof window.mostrarProgresoCircular === "function") {
+                window.mostrarProgresoCircular(100, "¡BEP y Cronograma TIDP actualizados!");
+                setTimeout(window.ocultarProgresoCircular, 280);
+            }
+
+            cerrarModalEditarBepTidp();
+            alert("✅ Plan de Ejecución BIM (BEP) y Cronograma TIDP actualizados exitosamente.");
+            await cargarYRenderizarTableroTidpKpi();
+            if (typeof window.loadFiles === "function") window.loadFiles();
+            if (typeof window.cargarTimelineActividad === "function") window.cargarTimelineActividad();
+        } catch (err) {
+            if (typeof window.ocultarProgresoCircular === "function") window.ocultarProgresoCircular();
+            alert("⚠️ Error al guardar edición del BEP/TIDP: " + err.message);
+        } finally {
+            if (btnSave) btnSave.disabled = false;
+        }
+    }
+
     window.TidpKpiEngine = {
         cargarYRenderizarTableroTidpKpi,
         abrirModalNuevaOrdenCambio,
@@ -801,6 +1092,12 @@
         abrirModalFirmaOrdenCambio,
         cerrarModalFirmaOrdenCambio,
         limpiarFirmaOC,
-        ejecutarAprobacionOrdenCambio
+        ejecutarAprobacionOrdenCambio,
+        abrirModalEditarBepTidp,
+        cerrarModalEditarBepTidp,
+        agregarFilaEditTidp,
+        eliminarFilaEditTidp,
+        guardarEdicionBepTidp,
+        _updateEditRow
     };
 })();
