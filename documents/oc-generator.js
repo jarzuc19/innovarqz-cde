@@ -194,6 +194,9 @@
         dibujarCampo("Orden de Cambio No.", oc.numero_oc || "OC-01");
         dibujarCampo("Titulo del Requerimiento", oc.titulo || "Modificacion de alcance contractual");
         dibujarCampo("Version BEP Actualizada", `${limpiarTextoPdf(bep.version_bep || "A1")} -> Nueva Linea Base`);
+        if (oc.soporte_tecnico_ref) {
+            dibujarCampo("Soporte Tecnico / Informe 3D", oc.soporte_tecnico_ref);
+        }
         dibujarCampo("Direccion Tecnica BIM", `${director.nombre_completo || "Arq. James Ramiro Zuniga Caipe"} (M.P. A137812026-1122783013)`);
 
         y -= 8;
