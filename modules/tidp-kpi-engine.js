@@ -505,6 +505,24 @@
                 setTimeout(window.ocultarProgresoCircular, 250);
             }
 
+            try {
+                await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        accion: "NOTIFICAR_ORDEN_CAMBIO",
+                        evento: "EMITIDA",
+                        proyecto_id: window.activeProjectId,
+                        codigo_proyecto: window.activeProjectCode,
+                        numero_oc: numeroOc,
+                        titulo: titulo,
+                        justificacion: justificacion,
+                        dias_adicionales: diasAdd,
+                        valor_adicional: valorAdd
+                    })
+                });
+            } catch (eNotif) { console.warn(eNotif); }
+
             cerrarModalNuevaOrdenCambio();
             alert(`✅ Orden de Cambio ${numeroOc} emitida. El cliente ya puede revisarla y firmarla desde la pestaña "📅 Hitos TIDP & KPIs".`);
             await cargarYRenderizarTableroTidpKpi();
@@ -740,6 +758,24 @@
                 window.mostrarProgresoCircular(100, `¡${activeOcPendingApproval.numero_oc} aprobada y cronograma actualizado!`);
                 setTimeout(window.ocultarProgresoCircular, 300);
             }
+
+            try {
+                await fetch(window.WEBHOOK_APPS_SCRIPT, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        accion: "NOTIFICAR_ORDEN_CAMBIO",
+                        evento: "APROBADA",
+                        proyecto_id: window.activeProjectId,
+                        codigo_proyecto: window.activeProjectCode,
+                        numero_oc: activeOcPendingApproval.numero_oc,
+                        titulo: activeOcPendingApproval.titulo,
+                        dias_adicionales: diasSumar,
+                        url_pdf_oc: urlPdfOcDrive,
+                        firmante_nombre: nombreFirmante
+                    })
+                });
+            } catch (eNotifAp) { console.warn(eNotifAp); }
 
             cerrarModalFirmaOrdenCambio();
             limpiarFirmaOC();
