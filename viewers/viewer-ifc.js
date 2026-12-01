@@ -1,5 +1,6 @@
 // ==============================================================================
-// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v2.8
+// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.0
+// Federación Multi-Modelo IFC, Materiales PBR, Modo Translúcido y Clash Detection
 // ==============================================================================
 let ifcScene = null;
 let ifcRenderer = null;
@@ -8,9 +9,20 @@ let ifcControls = null;
 let ifcAnimationId = null;
 let ifcApiInstance = null;
 let ifcGridHelper = null;
-let ifcCurrentGroup = null;
+let ifcMasterGroup = null;
+let ifcGlobalOffset = null;
 let ifcModelBounds = { center: new THREE.Vector3(), size: new THREE.Vector3(), maxDim: 30, minY: 0, maxY: 30 };
+
+// Registro Multi-Modelo Federado v3.0
+// Cada entrada: { modelID, fileName, disciplina, driveUrl, group, meshes, edges, visible, ghostMode }
+const ifcFederatedModels = [];
 let currentLoadedModelID = null;
+
+// Iluminación y Calidad Visual PBR v3.0
+let ifcPbrHighQuality = true;
+let ifcSunLight = null;
+let ifcHemiLight = null;
+let ifcFillLight = null;
 
 let ifcBuildingStoreys = [];
 const ifcCategoriesMap = {};
@@ -69,6 +81,59 @@ function resolverMetadataCategoriaBIM(rawName) {
     };
 }
 
+function detectarDisciplinaDesdeNombreISO(fileName) {
+    const clean = String(fileName || "").toUpperCase();
+    const parts = clean.split("_");
+    if (parts.length >= 5 && parts[4].length >= 2 && parts[4].length <= 5) {
+        return parts[4];
+    }
+    if (clean.includes("EST")) return "EST";
+    if (clean.includes("MEP") || clean.includes("HID") || clean.includes("SAN") || clean.includes("ELE")) return "MEP";
+    return "ARQ";
+}
+
+function crearMaterialPBRCalibrado(col, categoriaKey) {
+    const baseColor = new THREE.Color(col.x, col.y, col.z);
+    let opacity = col.w;
+    let transparent = opacity < 0.95;
+    let roughness = 0.68;
+    let metalness = 0.06;
+
+    if (categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
+        roughness = 0.12;
+        metalness = 0.15;
+        if (opacity >= 0.95) {
+            opacity = 0.38;
+            transparent = true;
+        }
+    } else if (["FLOWSEGMENT", "PIPESEGMENT", "DUCTSEGMENT", "FLOWFITTING", "RAILING", "PLATE", "MEMBER"].includes(categoriaKey)) {
+        roughness = 0.34;
+        metalness = 0.45;
+    } else if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE"].includes(categoriaKey)) {
+        roughness = 0.82;
+        metalness = 0.04;
+    } else if (["ROOF", "COVERING"].includes(categoriaKey)) {
+        roughness = 0.58;
+        metalness = 0.12;
+    }
+
+    const mat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        opacity: opacity,
+        transparent: transparent,
+        roughness: roughness,
+        metalness: metalness,
+        side: THREE.DoubleSide,
+        clippingPlanes: [ifcClippingPlane],
+        clipShadows: true,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+    });
+    mat.userData = { origOpacity: opacity, origTransparent: transparent };
+    return mat;
+}
+
 let ifcClippingPlane = null;
 let ifcClipInverted = false;
 let ifcClipAxis = 'Y';
@@ -105,6 +170,10 @@ let originalMaterial = null;
 let lastClickedMesh = null;
 const ifcMeshesList = [];
 
+// Estado Clash Detection v3.0
+let detectedClashesList = [];
+const clashHighlightedMeshes = new Map();
+
 let pointerDownPos = { x: 0, y: 0 };
 
 async function obtenerConstructorIfcAPI() {
@@ -126,17 +195,21 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         if (typeof onProgress === "function") onProgress(pct, text);
     };
 
-    reportProgress(5, "Inicializando escena WebGL 3D...");
+    reportProgress(5, "Inicializando escena WebGL 3D PBR...");
 
     if (ifcRenderer && ifcRenderer.domElement && ifcRenderer.domElement.parentNode === container) {
         container.removeChild(ifcRenderer.domElement);
     }
     ifcMeshesList.length = 0;
     ifcEdgesList.length = 0;
+    ifcFederatedModels.length = 0;
     ifcBuildingStoreys = [];
     lastClickedMesh = null;
     walkLastKnownPosition = null;
     wasWalkingBeforeMeasure = false;
+    ifcGlobalOffset = null;
+    detectedClashesList = [];
+    clashHighlightedMeshes.clear();
 
     Object.keys(ifcCategoriesMap).forEach(k => delete ifcCategoriesMap[k]);
 
@@ -144,14 +217,19 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     cancelarHerramientaActiva();
     cerrarPanelNivelesIFC();
     cerrarPanelVisibilidadBIM();
+    cerrarPanelFederacionIFC();
+    cerrarPanelClashIFC();
     ocultarMenuHerramientasIFC();
     ocultarMenuContextualIFC();
+
+    const chkDup = document.getElementById("chkOcultarEstEnArq");
+    if (chkDup) chkDup.checked = false;
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 550;
 
     ifcScene = new THREE.Scene();
-    ifcScene.background = new THREE.Color(0x1e293b);
+    ifcScene.background = new THREE.Color(0x162032);
 
     ifcCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 3000);
     ifcCamera.position.set(35, 25, 35);
@@ -160,6 +238,10 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcRenderer.setSize(width, height);
     ifcRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     ifcRenderer.outputEncoding = THREE.sRGBEncoding;
+    ifcRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    ifcRenderer.toneMappingExposure = 1.08;
+    ifcRenderer.shadowMap.enabled = ifcPbrHighQuality;
+    ifcRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
     ifcRenderer.localClippingEnabled = true;
     container.insertBefore(ifcRenderer.domElement, container.firstChild);
 
@@ -173,17 +255,34 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         RIGHT: THREE.MOUSE.NONE
     };
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x475569, 0.65);
-    hemiLight.position.set(0, 60, 0);
-    ifcScene.add(hemiLight);
+    // Iluminación arquitectónica PBR calibrada (Hemisférica + Solar con sombras + Relleno)
+    ifcHemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.78);
+    ifcHemiLight.position.set(0, 80, 0);
+    ifcScene.add(ifcHemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff8ee, 0.55);
-    sunLight.position.set(45, 65, 35);
-    ifcScene.add(sunLight);
+    ifcSunLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+    ifcSunLight.position.set(55, 85, 45);
+    ifcSunLight.castShadow = ifcPbrHighQuality;
+    ifcSunLight.shadow.mapSize.width = 2048;
+    ifcSunLight.shadow.mapSize.height = 2048;
+    ifcSunLight.shadow.camera.near = 1;
+    ifcSunLight.shadow.camera.far = 300;
+    const dShadow = 45;
+    ifcSunLight.shadow.camera.left = -dShadow;
+    ifcSunLight.shadow.camera.right = dShadow;
+    ifcSunLight.shadow.camera.top = dShadow;
+    ifcSunLight.shadow.camera.bottom = -dShadow;
+    ifcSunLight.shadow.bias = -0.0005;
+    ifcScene.add(ifcSunLight);
 
-    const fillLight = new THREE.DirectionalLight(0x94a3b8, 0.35);
-    fillLight.position.set(-45, 20, -35);
-    ifcScene.add(fillLight);
+    ifcFillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+    ifcFillLight.position.set(-50, 25, -40);
+    ifcScene.add(ifcFillLight);
+
+    ifcMasterGroup = new THREE.Group();
+    ifcScene.add(ifcMasterGroup);
+
+    ifcClippingPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
 
     raycaster = new THREE.Raycaster();
     mousePointer = new THREE.Vector2();
@@ -314,8 +413,12 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 
     reportProgress(12, "Cargando motor Web-IFC WASM...");
 
-    if (ifcApiInstance && currentLoadedModelID !== null) {
-        try { ifcApiInstance.CloseModel(currentLoadedModelID); } catch(e){}
+    if (ifcApiInstance) {
+        try {
+            ifcFederatedModels.forEach(m => {
+                try { ifcApiInstance.CloseModel(m.modelID); } catch (e) {}
+            });
+        } catch (e) {}
     }
     ifcApiInstance = null;
 
@@ -324,12 +427,28 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcApiInstance.SetWasmPath("https://cdn.jsdelivr.net/npm/web-ifc@0.0.78/");
     await ifcApiInstance.Init();
 
+    const titleEl = document.getElementById("viewerTitle");
+    const nombreBase = titleEl ? titleEl.innerText.replace("Previsualizando BIM 3D:", "").trim() : "Modelo_Principal.ifc";
+
+    await cargarModeloEnEscenaFederada(fileUrl, nombreBase, true, reportProgress);
+    await cargarListaIfcDisponiblesParaFederar();
+}
+
+// ==============================================================================
+// NÚCLEO DE CARGA ADITIVA PARA FEDERACIÓN MULTI-MODELO IFC (v3.0)
+// ==============================================================================
+async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = false, reportProgress = null) {
+    const notify = (pct, msg) => {
+        if (typeof reportProgress === "function") reportProgress(pct, msg);
+        else if (typeof mostrarProgresoCircular === "function") mostrarProgresoCircular(pct, msg);
+    };
+
     let fileId = "";
     const match = fileUrl.match(/[-\w]{25,}/);
     if (match) fileId = match[0];
     if (!fileId) throw new Error("No se pudo detectar el ID del archivo en Google Drive.");
 
-    reportProgress(18, "Descargando modelo IFC desde Google Drive...");
+    notify(18, `Descargando ${fileName} desde Google Drive...`);
 
     const directApiUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`;
     const response = await fetch(directApiUrl);
@@ -354,14 +473,14 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 
             if (contentLength > 0) {
                 const dlRatio = Math.min(1, received / contentLength);
-                const pct = Math.round(18 + dlRatio * 57); // 18% -> 75%
+                const pct = Math.round(18 + dlRatio * 55);
                 const mbRec = (received / (1024 * 1024)).toFixed(1);
                 const mbTot = (contentLength / (1024 * 1024)).toFixed(1);
-                reportProgress(pct, `Descargando modelo IFC (${mbRec} / ${mbTot} MB)...`);
+                notify(pct, `Descargando ${fileName} (${mbRec} / ${mbTot} MB)...`);
             } else {
                 const mbRec = (received / (1024 * 1024)).toFixed(1);
                 const pseudoPct = Math.min(72, 20 + Math.round(received / 200000));
-                reportProgress(pseudoPct, `Descargando flujo binario (${mbRec} MB)...`);
+                notify(pseudoPct, `Descargando flujo binario (${mbRec} MB)...`);
             }
         }
 
@@ -376,7 +495,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         bytesArray = new Uint8Array(buffer);
     }
 
-    reportProgress(78, "Construyendo geometrías BIM 3D...");
+    notify(78, `Construyendo geometrías PBR para ${fileName}...`);
     await new Promise(r => setTimeout(r, 30));
 
     const modelSettings = {
@@ -384,25 +503,28 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         USE_FAST_BOOLS: true
     };
 
-    currentLoadedModelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
-    ifcCurrentGroup = new THREE.Group();
+    const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
+    currentLoadedModelID = modelID;
 
-    ifcClippingPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+    const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
+    const subGroup = new THREE.Group();
+    const modelMeshes = [];
+    const modelEdges = [];
 
     const edgeLineMaterial = new THREE.LineBasicMaterial({
-        color: 0x475569,
+        color: 0x334155,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.42,
         clippingPlanes: [ifcClippingPlane]
     });
 
-    ifcApiInstance.StreamAllMeshes(currentLoadedModelID, (flatMesh) => {
+    ifcApiInstance.StreamAllMeshes(modelID, (flatMesh) => {
         const placedGeometries = flatMesh.geometries;
         const realElementExpressID = flatMesh.expressID;
 
         let rawClass = "OTHER";
         try {
-            const lineaData = ifcApiInstance.GetLine(currentLoadedModelID, realElementExpressID);
+            const lineaData = ifcApiInstance.GetLine(modelID, realElementExpressID);
             if (lineaData && lineaData.__proto__ && lineaData.__proto__.constructor) {
                 rawClass = String(lineaData.__proto__.constructor.name).toUpperCase();
             }
@@ -421,7 +543,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 
         for (let i = 0; i < placedGeometries.size(); i++) {
             const placedGeometry = placedGeometries.get(i);
-            const meshGeometry = ifcApiInstance.GetGeometry(currentLoadedModelID, placedGeometry.geometryExpressID);
+            const meshGeometry = ifcApiInstance.GetGeometry(modelID, placedGeometry.geometryExpressID);
 
             const verts = ifcApiInstance.GetVertexArray(meshGeometry.GetVertexData(), meshGeometry.GetVertexDataSize());
             const indices = ifcApiInstance.GetIndexArray(meshGeometry.GetIndexData(), meshGeometry.GetIndexDataSize());
@@ -441,27 +563,20 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
             bufferGeometry.computeVertexNormals();
 
             const col = placedGeometry.color;
-            const esTransparente = col.w < 0.95;
-
-            const material = new THREE.MeshStandardMaterial({
-                color: new THREE.Color(col.x, col.y, col.z),
-                opacity: col.w,
-                transparent: esTransparente,
-                roughness: 0.5,
-                metalness: 0.05,
-                side: THREE.DoubleSide,
-                clippingPlanes: [ifcClippingPlane],
-                clipShadows: true
-            });
+            const material = crearMaterialPBRCalibrado(col, categoriaKey);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
             mesh.applyMatrix4(matrix);
+            mesh.castShadow = ifcPbrHighQuality && !material.transparent;
+            mesh.receiveShadow = ifcPbrHighQuality;
 
             mesh.userData = {
                 expressID: realElementExpressID,
                 geometryExpressID: placedGeometry.geometryExpressID,
-                modelID: currentLoadedModelID,
+                modelID: modelID,
+                fileName: fileName,
+                disciplina: disciplina,
                 esPuerta: (categoriaKey === "DOOR"),
                 esLosa: (categoriaKey === "SLAB"),
                 categoriaBIM: categoriaKey
@@ -469,47 +584,530 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 
             ifcCategoriesMap[categoriaKey].meshes.push(mesh);
 
-            if (!esTransparente && posFloats.length < 6000) {
+            if (!material.transparent && posFloats.length < 6000) {
                 const edges = new THREE.EdgesGeometry(bufferGeometry, 24);
                 const lineSegments = new THREE.LineSegments(edges, edgeLineMaterial);
                 lineSegments.visible = ifcEdgesVisible;
                 mesh.add(lineSegments);
                 ifcEdgesList.push(lineSegments);
+                modelEdges.push(lineSegments);
             }
 
-            ifcCurrentGroup.add(mesh);
+            subGroup.add(mesh);
             ifcMeshesList.push(mesh);
+            modelMeshes.push(mesh);
         }
     });
 
-    reportProgress(92, "Indexando niveles arquitectónicos y encuadrando...");
+    notify(92, "Alineando coordenadas y actualizando entorno federado...");
 
-    const box = new THREE.Box3().setFromObject(ifcCurrentGroup);
+    // Calcular offset global compartido a partir del primer modelo cargado
+    if (!ifcGlobalOffset) {
+        const boxInicial = new THREE.Box3().setFromObject(subGroup);
+        const centerInicial = boxInicial.getCenter(new THREE.Vector3());
+        ifcGlobalOffset = new THREE.Vector3(-centerInicial.x, 0, -centerInicial.z);
+    }
+
+    subGroup.position.copy(ifcGlobalOffset);
+    ifcMasterGroup.add(subGroup);
+
+    ifcFederatedModels.push({
+        modelID,
+        fileName,
+        disciplina,
+        driveUrl: fileUrl,
+        group: subGroup,
+        meshes: modelMeshes,
+        edges: modelEdges,
+        visible: true,
+        ghostMode: false
+    });
+
+    recalcularEntornoGlobalFederado(esModeloBase);
+    renderizarListaModelosFederados();
+    renderizarTogglesCategoriasBIM();
+
+    // Si el usuario tiene activado ocultar estructura en ARQ, aplicarlo también al nuevo modelo
+    const chkDup = document.getElementById("chkOcultarEstEnArq");
+    if (chkDup && chkDup.checked) {
+        alternarEstructuraEnArqIFC(true);
+    }
+
+    if (esModeloBase) {
+        extraerNivelesDelModeloIFC();
+        configurarEscuchadoresVisorDiferidos();
+        configurarPlanoCorte();
+        ajustarVistaModeloIFC();
+        notify(100, "Modelo BIM PBR listo");
+    } else {
+        if (typeof ocultarProgresoCircular === "function") ocultarProgresoCircular();
+        actualizarTituloVisorFederado();
+    }
+}
+
+function recalcularEntornoGlobalFederado(esInicial = false) {
+    if (!ifcMasterGroup || ifcFederatedModels.length === 0) return;
+
+    const box = new THREE.Box3().setFromObject(ifcMasterGroup);
+    if (box.isEmpty()) return;
+
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
 
-    ifcCurrentGroup.position.x -= center.x;
-    ifcCurrentGroup.position.z -= center.z;
-    ifcCurrentGroup.position.y = 0;
-
-    ifcScene.add(ifcCurrentGroup);
-
-    ifcGridHelper = new THREE.GridHelper(Math.max(size.x, size.z) * 1.5, 50, 0x475569, 0x334155);
-    ifcGridHelper.position.y = box.min.y - 0.05;
-    ifcScene.add(ifcGridHelper);
-
-    ifcModelBounds.center.set(0, center.y, 0);
+    ifcModelBounds.center.copy(center);
     ifcModelBounds.size.copy(size);
-    ifcModelBounds.maxDim = Math.max(size.x, size.y, size.z);
+    ifcModelBounds.maxDim = Math.max(size.x, size.y, size.z, 15);
     ifcModelBounds.minY = box.min.y;
     ifcModelBounds.maxY = box.max.y;
 
-    extraerNivelesDelModeloIFC();
-    configurarEscuchadoresVisorDiferidos();
-    configurarPlanoCorte();
-    ajustarVistaModeloIFC();
+    if (ifcGridHelper) {
+        ifcScene.remove(ifcGridHelper);
+        if (ifcGridHelper.geometry) ifcGridHelper.geometry.dispose();
+        if (ifcGridHelper.material) ifcGridHelper.material.dispose();
+    }
+    ifcGridHelper = new THREE.GridHelper(Math.max(size.x, size.z) * 1.6, 50, 0x475569, 0x334155);
+    ifcGridHelper.position.y = box.min.y - 0.05;
+    ifcScene.add(ifcGridHelper);
 
-    reportProgress(100, "Modelo BIM listo");
+    if (ifcSunLight) {
+        const dShadow = Math.max(size.x, size.z, 30) * 0.9;
+        ifcSunLight.shadow.camera.left = -dShadow;
+        ifcSunLight.shadow.camera.right = dShadow;
+        ifcSunLight.shadow.camera.top = dShadow;
+        ifcSunLight.shadow.camera.bottom = -dShadow;
+        ifcSunLight.shadow.camera.updateProjectionMatrix();
+    }
+
+    if (!esInicial && isSectionToolActive) {
+        configurarPlanoCorte();
+    }
+}
+
+function actualizarTituloVisorFederado() {
+    const titleEl = document.getElementById("viewerTitle");
+    if (!titleEl) return;
+    if (ifcFederatedModels.length <= 1) {
+        const nom = ifcFederatedModels[0]?.fileName || "Modelo BIM";
+        titleEl.innerText = `Previsualizando BIM 3D: ${nom}`;
+    } else {
+        const discs = [...new Set(ifcFederatedModels.map(m => m.disciplina))].join(" + ");
+        titleEl.innerText = `Federación BIM 3D (${ifcFederatedModels.length} modelos: ${discs})`;
+    }
+}
+
+// ==============================================================================
+// GESTOR DE MODELOS FEDERADOS, MODO TRANSLÚCIDO Y FILTRO DUPLICADOS ARQ/EST
+// ==============================================================================
+async function cargarListaIfcDisponiblesParaFederar() {
+    const select = document.getElementById("ifcFederateSelect");
+    if (!select) return;
+
+    const proyId = typeof activeProjectId !== "undefined" ? activeProjectId : window.activeProjectId;
+    const db = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
+    if (!proyId || !db) return;
+
+    const { data: logs } = await db
+        .from("audit_logs")
+        .select("archivo_nombre, drive_file_url, estado_destino")
+        .eq("proyecto_id", proyId)
+        .eq("activo", true)
+        .ilike("archivo_nombre", "%.ifc")
+        .order("id", { ascending: false });
+
+    const unicos = new Map();
+    (logs || []).forEach(l => {
+        const nom = l.archivo_nombre || "";
+        if (nom.includes("_OLD_") || nom.includes("_RETIRED_") || l.estado_destino === "04_ARCHIVED") return;
+        if (!unicos.has(nom)) unicos.set(nom, l);
+    });
+
+    select.innerHTML = `<option value="">-- Añadir modelo .ifc del proyecto --</option>`;
+    unicos.forEach((item, nom) => {
+        const yaCargado = ifcFederatedModels.some(m => m.fileName === nom);
+        if (!yaCargado) {
+            select.innerHTML += `<option value="${encodeURIComponent(JSON.stringify(item))}">[${item.estado_destino}] ${nom}</option>`;
+        }
+    });
+}
+
+async function federarModeloSeleccionadoIFC() {
+    const select = document.getElementById("ifcFederateSelect");
+    if (!select || !select.value) {
+        alert("⚠️ Seleccione un archivo .ifc disponible en el desplegable para sumarlo a la escena.");
+        return;
+    }
+
+    try {
+        const item = JSON.parse(decodeURIComponent(select.value));
+        if (ifcFederatedModels.some(m => m.fileName === item.archivo_nombre)) {
+            alert("Este modelo ya está cargado en la escena federada.");
+            return;
+        }
+        await cargarModeloEnEscenaFederada(item.drive_file_url, item.archivo_nombre, false);
+        await cargarListaIfcDisponiblesParaFederar();
+        mostrarGuiaContextual(`🏗️ <strong>Modelo federado:</strong> ${item.archivo_nombre} incorporado a la escena.`);
+    } catch (err) {
+        if (typeof ocultarProgresoCircular === "function") ocultarProgresoCircular();
+        alert("⚠️ Error al federar modelo IFC: " + err.message);
+    }
+}
+
+function renderizarListaModelosFederados() {
+    const listDiv = document.getElementById("ifcFederatedModelsList");
+    if (!listDiv) return;
+
+    if (ifcFederatedModels.length === 0) {
+        listDiv.innerHTML = `<small style="color:#64748b;">Sin modelos cargados.</small>`;
+        return;
+    }
+
+    let html = "";
+    ifcFederatedModels.forEach((m, idx) => {
+        const btnRemove = ifcFederatedModels.length > 1
+            ? `<button type="button" class="btn-fed-ctrl" style="color:#fca5a5; border-color:#ef4444; flex:0 0 26px;" onclick="removerModeloFederadoIFC(${m.modelID})" title="Quitar de la escena">✕</button>`
+            : "";
+
+        html += `
+            <div class="fed-model-item">
+                <div class="fed-model-header">
+                    <span class="fed-disc-badge">${m.disciplina}</span>
+                    <span style="font-size:0.7rem; color:#f8fafc; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;" title="${m.fileName}">${m.fileName}</span>
+                </div>
+                <div class="fed-model-controls">
+                    <button type="button" class="btn-fed-ctrl ${!m.visible ? 'active-hidden' : ''}" onclick="alternarVisibilidadModeloFederado(${m.modelID})">
+                        ${m.visible ? '👁️ Visible' : '🚫 Oculto'}
+                    </button>
+                    <button type="button" class="btn-fed-ctrl ${m.ghostMode ? 'active-ghost' : ''}" onclick="alternarModoFantasmaModelo(${m.modelID})">
+                        ${m.ghostMode ? '👻 Translúcido' : '🧊 Sólido'}
+                    </button>
+                    <button type="button" class="btn-fed-ctrl" onclick="aislarModeloFederado(${m.modelID})" title="Aislar esta disciplina">
+                        🎯 Aislar
+                    </button>
+                    ${btnRemove}
+                </div>
+            </div>
+        `;
+    });
+
+    listDiv.innerHTML = html;
+}
+
+function alternarVisibilidadModeloFederado(modelID) {
+    const mod = ifcFederatedModels.find(m => m.modelID === modelID);
+    if (!mod) return;
+    mod.visible = !mod.visible;
+    mod.group.visible = mod.visible;
+    renderizarListaModelosFederados();
+}
+
+function alternarModoFantasmaModelo(modelID, forceState = null) {
+    const mod = ifcFederatedModels.find(m => m.modelID === modelID);
+    if (!mod) return;
+    mod.ghostMode = (forceState !== null) ? forceState : !mod.ghostMode;
+
+    mod.meshes.forEach(mesh => {
+        if (!mesh || !mesh.material) return;
+        if (clashHighlightedMeshes.has(mesh)) return;
+
+        if (mod.ghostMode) {
+            mesh.material.transparent = true;
+            mesh.material.opacity = 0.16;
+            mesh.material.depthWrite = false;
+        } else {
+            const origOp = mesh.material.userData?.origOpacity ?? 1;
+            const origTr = mesh.material.userData?.origTransparent ?? false;
+            mesh.material.opacity = origOp;
+            mesh.material.transparent = origTr;
+            mesh.material.depthWrite = !origTr;
+        }
+        mesh.material.needsUpdate = true;
+    });
+
+    renderizarListaModelosFederados();
+}
+
+function aislarModeloFederado(modelID) {
+    ifcFederatedModels.forEach(m => {
+        const esTarget = (m.modelID === modelID);
+        m.visible = esTarget;
+        m.group.visible = esTarget;
+    });
+    renderizarListaModelosFederados();
+}
+
+function removerModeloFederadoIFC(modelID) {
+    const idx = ifcFederatedModels.findIndex(m => m.modelID === modelID);
+    if (idx === -1 || ifcFederatedModels.length <= 1) return;
+
+    const mod = ifcFederatedModels[idx];
+    if (ifcMasterGroup && mod.group) {
+        ifcMasterGroup.remove(mod.group);
+    }
+
+    mod.meshes.forEach(mesh => {
+        const gIdx = ifcMeshesList.indexOf(mesh);
+        if (gIdx !== -1) ifcMeshesList.splice(gIdx, 1);
+
+        Object.keys(ifcCategoriesMap).forEach(k => {
+            const cIdx = ifcCategoriesMap[k].meshes.indexOf(mesh);
+            if (cIdx !== -1) ifcCategoriesMap[k].meshes.splice(cIdx, 1);
+        });
+
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) mesh.material.dispose();
+    });
+
+    mod.edges.forEach(edge => {
+        const eIdx = ifcEdgesList.indexOf(edge);
+        if (eIdx !== -1) ifcEdgesList.splice(eIdx, 1);
+        if (edge.geometry) edge.geometry.dispose();
+    });
+
+    if (ifcApiInstance) {
+        try { ifcApiInstance.CloseModel(modelID); } catch (e) {}
+    }
+
+    ifcFederatedModels.splice(idx, 1);
+    recalcularEntornoGlobalFederado(false);
+    actualizarTituloVisorFederado();
+    renderizarListaModelosFederados();
+    renderizarTogglesCategoriasBIM();
+    cargarListaIfcDisponiblesParaFederar();
+}
+
+function alternarEstructuraEnArqIFC(ocultar) {
+    const categoriasEst = new Set(["COLUMN", "BEAM", "SLAB", "FOOTING", "PILE", "MEMBER"]);
+    ifcFederatedModels.forEach(mod => {
+        if (mod.disciplina === "ARQ") {
+            mod.meshes.forEach(mesh => {
+                if (categoriasEst.has(mesh.userData.categoriaBIM)) {
+                    mesh.visible = !ocultar;
+                }
+            });
+        }
+    });
+}
+
+function alternarPanelFederacionIFC() {
+    const card = document.getElementById("ifcFederationCard");
+    if (!card) return;
+    if (card.style.display === "block") {
+        cerrarPanelFederacionIFC();
+    } else {
+        abrirHerramientaEnBandeja("ifcFederationCard");
+        renderizarListaModelosFederados();
+        cargarListaIfcDisponiblesParaFederar();
+    }
+}
+
+function cerrarPanelFederacionIFC() {
+    cerrarHerramientaDeBandeja("ifcFederationCard");
+}
+
+function alternarCalidadVisualPBR() {
+    ifcPbrHighQuality = !ifcPbrHighQuality;
+    const lbl = document.getElementById("lblPbrQuality");
+    if (lbl) {
+        lbl.innerText = ifcPbrHighQuality ? "PBR Alto" : "Ligero";
+        lbl.style.color = ifcPbrHighQuality ? "#10b981" : "#94a3b8";
+    }
+    if (ifcRenderer) {
+        ifcRenderer.shadowMap.enabled = ifcPbrHighQuality;
+        ifcRenderer.toneMappingExposure = ifcPbrHighQuality ? 1.08 : 1.0;
+    }
+    if (ifcSunLight) {
+        ifcSunLight.castShadow = ifcPbrHighQuality;
+    }
+    ifcMeshesList.forEach(m => {
+        if (m && m.material) {
+            m.castShadow = ifcPbrHighQuality && !m.material.transparent;
+            m.receiveShadow = ifcPbrHighQuality;
+            m.material.needsUpdate = true;
+        }
+    });
+}
+
+// ==============================================================================
+// DETECCIÓN DE CRUCES Y DUPLICIDADES ENTRE DISCIPLINAS (CLASH DETECTION v3.0)
+// ==============================================================================
+function alternarPanelClashIFC() {
+    const card = document.getElementById("ifcClashCard");
+    if (!card) return;
+    if (card.style.display === "block") {
+        cerrarPanelClashIFC();
+    } else {
+        abrirHerramientaEnBandeja("ifcClashCard");
+    }
+}
+
+function cerrarPanelClashIFC() {
+    cerrarHerramientaDeBandeja("ifcClashCard");
+}
+
+function limpiarResaltadoClashIFC() {
+    clashHighlightedMeshes.forEach((origMat, mesh) => {
+        if (mesh && origMat) mesh.material = origMat;
+    });
+    clashHighlightedMeshes.clear();
+
+    // Restaurar opacidad normal si se había puesto fantasma automático
+    ifcFederatedModels.forEach(m => {
+        if (m.ghostMode) alternarModoFantasmaModelo(m.modelID, false);
+    });
+}
+
+function ejecutarAnalisisClashIFC() {
+    const listDiv = document.getElementById("ifcClashResultsList");
+    const summaryEl = document.getElementById("clashSummaryText");
+    const pairFilter = document.getElementById("clashPairSelect")?.value || "ALL";
+
+    if (ifcFederatedModels.length < 2) {
+        if (summaryEl) summaryEl.innerText = "⚠️ Cargue al menos 2 modelos (.ifc) en 'Federación' para comparar.";
+        if (listDiv) listDiv.innerHTML = "";
+        return;
+    }
+
+    limpiarResaltadoClashIFC();
+    detectedClashesList = [];
+
+    const categoriasIgnoradas = new Set(["SPACE", "OPENINGELEMENT", "FURNITURE", "FURNISHINGELEMENT", "COVERING"]);
+    const tolerancia = 0.012; // 12 mm margen de contacto superficial
+
+    // Precalcular Bounding Boxes mundiales de mallas visibles
+    const itemsEvaluables = [];
+    ifcFederatedModels.forEach(mod => {
+        if (!mod.visible) return;
+        mod.meshes.forEach(mesh => {
+            if (!mesh.visible) return;
+            const cat = mesh.userData.categoriaBIM || "OTHER";
+            if (categoriasIgnoradas.has(cat)) return;
+            mesh.updateWorldMatrix(true, false);
+            const box = new THREE.Box3().setFromObject(mesh);
+            if (box.isEmpty()) return;
+            itemsEvaluables.push({
+                mesh,
+                modelID: mod.modelID,
+                disciplina: mod.disciplina,
+                categoria: cat,
+                expressID: mesh.userData.expressID,
+                box
+            });
+        });
+    });
+
+    for (let i = 0; i < itemsEvaluables.length; i++) {
+        const a = itemsEvaluables[i];
+        for (let j = i + 1; j < itemsEvaluables.length; j++) {
+            const b = itemsEvaluables[j];
+            if (a.modelID === b.modelID) continue;
+
+            if (pairFilter !== "ALL") {
+                const par = `${a.disciplina}_${b.disciplina}`;
+                const parInv = `${b.disciplina}_${a.disciplina}`;
+                if (par !== pairFilter && parInv !== pairFilter) continue;
+            }
+
+            // Verificar intersección con tolerancia
+            const inter = a.box.clone().intersect(b.box);
+            if (inter.isEmpty()) continue;
+
+            const interSize = inter.getSize(new THREE.Vector3());
+            if (interSize.x <= tolerancia || interSize.y <= tolerancia || interSize.z <= tolerancia) {
+                continue; // Solo roce superficial
+            }
+
+            const volInter = interSize.x * interSize.y * interSize.z;
+            const sizeA = a.box.getSize(new THREE.Vector3());
+            const sizeB = b.box.getSize(new THREE.Vector3());
+            const volMin = Math.min(sizeA.x * sizeA.y * sizeA.z, sizeB.x * sizeB.y * sizeB.z);
+            const ratioSolape = volMin > 0 ? (volInter / volMin) : 0;
+
+            const esDuplicidad = (a.categoria === b.categoria) && (ratioSolape > 0.55);
+
+            detectedClashesList.push({
+                id: detectedClashesList.length + 1,
+                tipo: esDuplicidad ? "DUPLICIDAD" : "CHOQUE",
+                itemA: a,
+                itemB: b,
+                centro: inter.getCenter(new THREE.Vector3()),
+                penetracionMm: Math.round(Math.min(interSize.x, interSize.y, interSize.z) * 1000)
+            });
+
+            if (detectedClashesList.length >= 60) break;
+        }
+        if (detectedClashesList.length >= 60) break;
+    }
+
+    const totalChoque = detectedClashesList.filter(c => c.tipo === "CHOQUE").length;
+    const totalDup = detectedClashesList.filter(c => c.tipo === "DUPLICIDAD").length;
+
+    if (summaryEl) {
+        summaryEl.innerHTML = `Hallazgos: <strong style="color:#ef4444;">${totalChoque} choques</strong> · <strong style="color:#fbbf24;">${totalDup} duplicados</strong>`;
+    }
+
+    if (!listDiv) return;
+    if (detectedClashesList.length === 0) {
+        listDiv.innerHTML = `<div style="padding:8px; color:#10b981; font-size:0.72rem;">✅ No se detectaron superposiciones críticas entre las disciplinas evaluadas.</div>`;
+        return;
+    }
+
+    let html = "";
+    detectedClashesList.forEach((c, idx) => {
+        const esDup = c.tipo === "DUPLICIDAD";
+        const badge = esDup
+            ? `<span style="color:#fbbf24; font-weight:bold;">⚠️ Duplicado (${c.itemA.categoria})</span>`
+            : `<span style="color:#f87171; font-weight:bold;">🔴 Choque (${c.penetracionMm} mm)</span>`;
+
+        html += `
+            <div class="clash-item-row ${esDup ? 'clash-dup' : ''}" onclick="enfocarHallazgoClashIFC(${idx})">
+                <div style="display:flex; justify-content:space-between; font-size:0.68rem;">
+                    ${badge}
+                    <span style="color:#94a3b8;">#${c.id}</span>
+                </div>
+                <div style="font-size:0.68rem; color:#e2e8f0; margin-top:2px;">
+                    <strong>${c.itemA.disciplina}</strong> (${c.itemA.categoria} #${c.itemA.expressID}) ↔ <strong>${c.itemB.disciplina}</strong> (${c.itemB.categoria} #${c.itemB.expressID})
+                </div>
+            </div>
+        `;
+    });
+    listDiv.innerHTML = html;
+}
+
+function enfocarHallazgoClashIFC(idx) {
+    const clash = detectedClashesList[idx];
+    if (!clash || !ifcCamera || !ifcControls) return;
+
+    limpiarResaltadoClashIFC();
+
+    // Poner modelos en modo translúcido para ver el cruce interior con nitidez
+    ifcFederatedModels.forEach(m => alternarModoFantasmaModelo(m.modelID, true));
+
+    // Resaltar elementos involucrados en rojo y naranja sólido
+    clashHighlightedMeshes.set(clash.itemA.mesh, clash.itemA.mesh.material);
+    clashHighlightedMeshes.set(clash.itemB.mesh, clash.itemB.mesh.material);
+
+    clash.itemA.mesh.material = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        roughness: 0.25,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+        clippingPlanes: [ifcClippingPlane]
+    });
+    clash.itemB.mesh.material = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        roughness: 0.25,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+        clippingPlanes: [ifcClippingPlane]
+    });
+
+    // Encuadrar cámara cerca del punto de conflicto
+    const target = clash.centro.clone();
+    ifcControls.target.copy(target);
+    ifcCamera.position.set(target.x + 3.2, target.y + 2.2, target.z + 3.2);
+    ifcControls.update();
+
+    mostrarGuiaContextual(`⚡ <strong>Hallazgo #${clash.id}:</strong> ${clash.itemA.disciplina} vs ${clash.itemB.disciplina}. Puedes tomar captura 📸 para reportarlo.`);
 }
 
 function limpiarRecursosIFC(ifcCont) {
@@ -518,6 +1116,8 @@ function limpiarRecursosIFC(ifcCont) {
     cerrarCardPropiedadesIFC();
     cancelarHerramientaActiva();
     cerrarPanelNivelesIFC();
+    cerrarPanelFederacionIFC();
+    cerrarPanelClashIFC();
 
     if (ifcAnimationId) {
         cancelAnimationFrame(ifcAnimationId);
@@ -532,10 +1132,13 @@ function limpiarRecursosIFC(ifcCont) {
     }
     if (ifcCont) ifcCont.style.display = "none";
 
-    if (ifcApiInstance && currentLoadedModelID !== null) {
-        try { ifcApiInstance.CloseModel(currentLoadedModelID); } catch(e){}
-        currentLoadedModelID = null;
+    if (ifcApiInstance) {
+        ifcFederatedModels.forEach(m => {
+            try { ifcApiInstance.CloseModel(m.modelID); } catch (e) {}
+        });
     }
+    ifcFederatedModels.length = 0;
+    currentLoadedModelID = null;
 }
 
 function abrirHerramientaEnBandeja(panelId) {
@@ -660,9 +1263,20 @@ function ocultarElementoActual() {
 
 function restablecerVisibilidadIFC() {
     ocultarMenuContextualIFC();
+    limpiarResaltadoClashIFC();
+
+    ifcFederatedModels.forEach(m => {
+        m.visible = true;
+        m.group.visible = true;
+        if (m.ghostMode) alternarModoFantasmaModelo(m.modelID, false);
+    });
+
     ifcMeshesList.forEach(mesh => {
         if (mesh) mesh.visible = true;
     });
+
+    const chkDup = document.getElementById("chkOcultarEstEnArq");
+    if (chkDup) chkDup.checked = false;
 
     Object.keys(ifcCategoriesMap).forEach(key => {
         ifcCategoriesMap[key].visible = true;
@@ -674,6 +1288,7 @@ function restablecerVisibilidadIFC() {
         }
     });
 
+    renderizarListaModelosFederados();
     const nombreElem = document.getElementById("visElemNombre");
     if (nombreElem) nombreElem.innerText = "Todos los elementos visibles";
 }
@@ -725,6 +1340,8 @@ function cancelarHerramientaActiva() {
     if (isSectionToolActive) alternarPanelCorteIFC();
     cerrarPanelNivelesIFC();
     cerrarPanelVisibilidadBIM();
+    cerrarPanelFederacionIFC();
+    cerrarPanelClashIFC();
     cerrarCardPropiedadesIFC();
     ocultarGuiaContextual();
 }
@@ -741,10 +1358,13 @@ function ejecutarHerramientaIFC(herramienta) {
     else if (herramienta === 'CORTE') alternarPanelCorteIFC();
     else if (herramienta === 'MEDIR') alternarModoMedicionIFC();
     else if (herramienta === 'NIVELES') alternarPanelNivelesIFC();
+    else if (herramienta === 'FEDERACION') alternarPanelFederacionIFC();
+    else if (herramienta === 'CLASH') alternarPanelClashIFC();
     else if (herramienta === 'VISIBILIDAD') alternarPanelVisibilidadBIM();
     else if (herramienta === 'CAMINAR') activarSeleccionLosaCaminar();
     else if (herramienta === 'LINEAS') alternarAristasIFC();
     else if (herramienta === 'REJILLA') alternarCuadriculaIFC();
+    else if (herramienta === 'PBR_QUALITY') alternarCalidadVisualPBR();
 }
 
 function desplegarMenuContextualIFC(event) {
@@ -932,7 +1552,8 @@ function descargarBlobTradicional(blob, fileName) {
 
 function extraerNivelesDelModeloIFC() {
     ifcBuildingStoreys = [];
-    if (!ifcApiInstance || currentLoadedModelID === null) return;
+    const baseModelId = ifcFederatedModels[0]?.modelID ?? currentLoadedModelID;
+    if (!ifcApiInstance || baseModelId === null) return;
 
     const listaNivelesRaw = [];
 
@@ -941,11 +1562,11 @@ function extraerNivelesDelModeloIFC() {
             ? window.WebIFC.IFCBUILDINGSTOREY 
             : 3124254112;
 
-        const storeyIDs = ifcApiInstance.GetLineIDsWithType(currentLoadedModelID, TYPE_BUILDING_STOREY);
+        const storeyIDs = ifcApiInstance.GetLineIDsWithType(baseModelId, TYPE_BUILDING_STOREY);
         
         for (let i = 0; i < storeyIDs.size(); i++) {
             const id = storeyIDs.get(i);
-            const storey = ifcApiInstance.GetLine(currentLoadedModelID, id);
+            const storey = ifcApiInstance.GetLine(baseModelId, id);
             
             let nombre = `Nivel ${i + 1}`;
             if (storey.Name && storey.Name.value !== undefined) {
@@ -1355,8 +1976,10 @@ function ajustarVistaModeloIFC() {
     ocultarMenuHerramientasIFC();
     ocultarMenuContextualIFC();
     const d = ifcModelBounds.maxDim || 25;
+    const cx = ifcModelBounds.center.x;
     const cy = ifcModelBounds.center.y;
-    ifcCamera.position.set(d * 1.3, cy + (d * 0.8), d * 1.3);
+    const cz = ifcModelBounds.center.z;
+    ifcCamera.position.set(cx + d * 1.3, cy + (d * 0.8), cz + d * 1.3);
     ifcControls.target.copy(ifcModelBounds.center);
     ifcControls.update();
 }
@@ -1371,22 +1994,24 @@ function cambiarVistaIFC(tipo) {
     ocultarMenuHerramientasIFC();
     ocultarMenuContextualIFC();
     const d = ifcModelBounds.maxDim || 25;
+    const cx = ifcModelBounds.center.x;
     const cy = ifcModelBounds.center.y;
+    const cz = ifcModelBounds.center.z;
 
     if (tipo === 'ISO') {
-        ifcCamera.position.set(d * 1.3, cy + (d * 0.8), d * 1.3);
+        ifcCamera.position.set(cx + d * 1.3, cy + (d * 0.8), cz + d * 1.3);
     } else if (tipo === 'FRONTAL') {
-        ifcCamera.position.set(0, cy, d * 1.8);
+        ifcCamera.position.set(cx, cy, cz + d * 1.8);
     } else if (tipo === 'POSTERIOR') {
-        ifcCamera.position.set(0, cy, -d * 1.8);
+        ifcCamera.position.set(cx, cy, cz - d * 1.8);
     } else if (tipo === 'LATERAL_IZQ') {
-        ifcCamera.position.set(-d * 1.8, cy, 0);
+        ifcCamera.position.set(cx - d * 1.8, cy, cz);
     } else if (tipo === 'LATERAL_DER') {
-        ifcCamera.position.set(d * 1.8, cy, 0);
+        ifcCamera.position.set(cx + d * 1.8, cy, cz);
     } else if (tipo === 'PLANTA') {
-        ifcCamera.position.set(0, cy + (d * 2.2), 0.001);
+        ifcCamera.position.set(cx, cy + (d * 2.2), cz + 0.001);
     } else if (tipo === 'INFERIOR') {
-        ifcCamera.position.set(0, cy - (d * 2.2), 0.001);
+        ifcCamera.position.set(cx, cy - (d * 2.2), cz + 0.001);
     }
 
     ifcControls.target.copy(ifcModelBounds.center);
@@ -1577,11 +2202,11 @@ function actualizarPosicionCorte(valPercent) {
         min = ifcModelBounds.minY || -5;
         max = ifcModelBounds.maxY || 25;
     } else if (ifcClipAxis === 'X') {
-        min = -ifcModelBounds.size.x / 2;
-        max = ifcModelBounds.size.x / 2;
+        min = ifcModelBounds.center.x - (ifcModelBounds.size.x / 2);
+        max = ifcModelBounds.center.x + (ifcModelBounds.size.x / 2);
     } else if (ifcClipAxis === 'Z') {
-        min = -ifcModelBounds.size.z / 2;
-        max = ifcModelBounds.size.z / 2;
+        min = ifcModelBounds.center.z - (ifcModelBounds.size.z / 2);
+        max = ifcModelBounds.center.z + (ifcModelBounds.size.z / 2);
     }
 
     const currentPos = min + (max - min) * pct;
@@ -1637,7 +2262,7 @@ function onIfcModelClick(event) {
         const btnOcultarVis = document.getElementById("btnVisOcultarSeleccionado");
         if (visNombre) {
             const catLabel = ifcCategoriesMap[hit.object.userData.categoriaBIM]?.label || hit.object.userData.categoriaBIM;
-            visNombre.innerText = `${catLabel} (ID: ${hit.object.userData.expressID || 'N/A'})`;
+            visNombre.innerText = `[${hit.object.userData.disciplina || 'BIM'}] ${catLabel} (ID: ${hit.object.userData.expressID || 'N/A'})`;
         }
         if (btnOcultarVis) {
             btnOcultarVis.disabled = false;
@@ -1672,12 +2297,13 @@ function mostrarPropiedadesElementoIFC(userData) {
     if (!card || !content) return;
 
     abrirHerramientaEnBandeja("ifcPropertyCard");
-    title.innerText = `Elemento BIM (ID: ${userData.expressID || 'N/A'})`;
+    title.innerText = `[${userData.disciplina || 'BIM'}] Elemento (ID: ${userData.expressID || 'N/A'})`;
 
     let html = `
+        <div style="margin-bottom: 4px;"><strong>Modelo Origen:</strong> <span style="color:#38bdf8;">${userData.fileName || 'Principal'}</span></div>
+        <div style="margin-bottom: 4px;"><strong>Disciplina:</strong> ${userData.disciplina || 'ARQ'}</div>
         <div style="margin-bottom: 4px;"><strong>ExpressID:</strong> ${userData.expressID}</div>
         <div style="margin-bottom: 4px;"><strong>Familia BIM:</strong> ${ifcCategoriesMap[userData.categoriaBIM]?.label || userData.categoriaBIM}</div>
-        <div style="margin-bottom: 4px;"><strong>Norma:</strong> ISO 19650 Compliance</div>
     `;
 
     if (ifcApiInstance && userData.modelID !== undefined && userData.expressID !== undefined) {
