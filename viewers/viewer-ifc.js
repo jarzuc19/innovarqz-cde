@@ -20,6 +20,7 @@ let currentLoadedModelID = null;
 
 // Iluminación y Calidad Visual PBR v3.0
 let ifcPbrHighQuality = true;
+let ifcDaylightMode = false;
 let ifcSunLight = null;
 let ifcHemiLight = null;
 let ifcFillLight = null;
@@ -58,6 +59,7 @@ const DICCIONARIO_BILINGUE_IFC = {
     "DISTRIBUTIONELEMENT": { label: "Elemento Distribución", en: "Distribution Element", icon: "🎛️" },
     "FURNISHINGELEMENT": { label: "Mobiliario", en: "Furnishing Element", icon: "🪑" },
     "FURNITURE": { label: "Mueble", en: "Furniture", icon: "🛋️" },
+    "SITE": { label: "Terreno / Emplazamiento", en: "Site / Terrain", icon: "⛰️" },
     "SPACE": { label: "Espacio / Habitación", en: "Space", icon: "📦" },
     "OPENINGELEMENT": { label: "Hueco / Vano", en: "Opening", icon: "🕳️" },
     "BUILDINGELEMENTPROXY": { label: "Elemento Genérico", en: "Generic Proxy", icon: "🧩" }
@@ -92,29 +94,116 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
     return "ARQ";
 }
 
-function crearMaterialPBRCalibrado(col, categoriaKey) {
-    const baseColor = new THREE.Color(col.x, col.y, col.z);
+function extraerNombreMaterialOObjetoIFC(modelID, expressID) {
+    try {
+        const line = ifcApiInstance.GetLine(modelID, expressID, true);
+        if (!line) return "";
+        const textos = [];
+        if (line.Name && line.Name.value) textos.push(String(line.Name.value));
+        if (line.ObjectType && line.ObjectType.value) textos.push(String(line.ObjectType.value));
+        if (line.Description && line.Description.value) textos.push(String(line.Description.value));
+        if (line.Tag && line.Tag.value) textos.push(String(line.Tag.value));
+        if (line.HasAssociations && Array.isArray(line.HasAssociations)) {
+            line.HasAssociations.forEach(assoc => {
+                const mat = assoc.RelatingMaterial;
+                if (mat) {
+                    if (mat.Name && mat.Name.value) textos.push(String(mat.Name.value));
+                    if (mat.ForLayerSet && mat.ForLayerSet.LayerSetName && mat.ForLayerSet.LayerSetName.value) {
+                        textos.push(String(mat.ForLayerSet.LayerSetName.value));
+                    }
+                    if (mat.ForLayerSet && Array.isArray(mat.ForLayerSet.MaterialLayers)) {
+                        mat.ForLayerSet.MaterialLayers.forEach(ly => {
+                            if (ly.Material && ly.Material.Name && ly.Material.Name.value) {
+                                textos.push(String(ly.Material.Name.value));
+                            }
+                        });
+                    }
+                    if (Array.isArray(mat.Materials)) {
+                        mat.Materials.forEach(m => {
+                            if (m.Name && m.Name.value) textos.push(String(m.Name.value));
+                        });
+                    }
+                }
+            });
+        }
+        return textos.join(" ").toLowerCase();
+    } catch (e) {
+        return "";
+    }
+}
+
+function resolverColorArquitectonicoInteligente(col, categoriaKey, hintTexto) {
+    const r = col.x, g = col.y, b = col.z;
+    const esBlancoLavado = (r > 0.87 && g > 0.87 && b > 0.87);
+    const esGrisNeutro = (Math.abs(r - g) < 0.04 && Math.abs(g - b) < 0.04 && r > 0.72);
+    const sinColorPropio = esBlancoLavado || esGrisNeutro;
+
+    const hint = (hintTexto || "").toLowerCase();
+
+    if (sinColorPropio && hint) {
+        if (hint.includes("teja") || hint.includes("terracota") || hint.includes("arcilla") || hint.includes("roof")) {
+            return new THREE.Color(0xa64432);
+        }
+        if (hint.includes("asfalto") || hint.includes("via") || hint.includes("vía") || hint.includes("calzada") || hint.includes("pavimento")) {
+            return new THREE.Color(0x525866);
+        }
+        if (hint.includes("tierra") || hint.includes("terreno") || hint.includes("cesped") || hint.includes("césped") || hint.includes("grama") || hint.includes("paisaje")) {
+            return new THREE.Color(0x7c8b6f);
+        }
+        if (hint.includes("piedra") || hint.includes("enchape") || hint.includes("ladrillo") || hint.includes("mampost")) {
+            return new THREE.Color(0xb89f82);
+        }
+        if (hint.includes("acero") || hint.includes("metal") || hint.includes("hierro") || hint.includes("aluminio") || hint.includes("perfil")) {
+            return new THREE.Color(0x475569);
+        }
+        if (hint.includes("madera") || hint.includes("roble") || hint.includes("cedro") || hint.includes("wood")) {
+            return new THREE.Color(0x5c3a21);
+        }
+        if (hint.includes("concreto") || hint.includes("hormigon") || hint.includes("hormigón") || hint.includes("cemento")) {
+            return new THREE.Color(0x9ca3af);
+        }
+    }
+
+    if (sinColorPropio) {
+        if (categoriaKey === "ROOF") return new THREE.Color(0xa64432);
+        if (categoriaKey === "SITE" || categoriaKey === "GEOGRAPHICELEMENT") return new THREE.Color(0x7d8471);
+        if (categoriaKey === "MEMBER" || categoriaKey === "PLATE") return new THREE.Color(0x475569);
+        if (categoriaKey === "BEAM" || categoriaKey === "COLUMN") return new THREE.Color(0x64748b);
+        if (categoriaKey === "FOOTING" || categoriaKey === "PILE") return new THREE.Color(0x78716c);
+        if (categoriaKey === "DOOR") return new THREE.Color(0x5c3a21);
+        if (categoriaKey === "SLAB") return new THREE.Color(0xb8bec7);
+        if (categoriaKey === "WALL" || categoriaKey === "WALLSTANDARDCASE") return new THREE.Color(0xe6e8ec);
+    }
+
+    if (esBlancoLavado) {
+        return new THREE.Color(0xe8eaed);
+    }
+    return new THREE.Color(r, g, b);
+}
+
+function crearMaterialPBRCalibrado(col, categoriaKey, hintTexto = "") {
+    const baseColor = resolverColorArquitectonicoInteligente(col, categoriaKey, hintTexto);
     let opacity = col.w;
     let transparent = opacity < 0.95;
-    let roughness = 0.68;
-    let metalness = 0.06;
+    let roughness = 0.72;
+    let metalness = 0.05;
 
     if (categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
         roughness = 0.12;
-        metalness = 0.15;
+        metalness = 0.18;
         if (opacity >= 0.95) {
-            opacity = 0.38;
+            opacity = 0.36;
             transparent = true;
         }
     } else if (["FLOWSEGMENT", "PIPESEGMENT", "DUCTSEGMENT", "FLOWFITTING", "RAILING", "PLATE", "MEMBER"].includes(categoriaKey)) {
         roughness = 0.34;
         metalness = 0.45;
-    } else if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE"].includes(categoriaKey)) {
-        roughness = 0.82;
-        metalness = 0.04;
+    } else if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE", "SITE"].includes(categoriaKey)) {
+        roughness = 0.85;
+        metalness = 0.03;
     } else if (["ROOF", "COVERING"].includes(categoriaKey)) {
-        roughness = 0.58;
-        metalness = 0.12;
+        roughness = 0.62;
+        metalness = 0.08;
     }
 
     const mat = new THREE.MeshStandardMaterial({
@@ -239,7 +328,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     ifcRenderer.outputEncoding = THREE.sRGBEncoding;
     ifcRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    ifcRenderer.toneMappingExposure = 1.08;
+    ifcRenderer.toneMappingExposure = 0.94;
     ifcRenderer.shadowMap.enabled = ifcPbrHighQuality;
     ifcRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
     ifcRenderer.localClippingEnabled = true;
@@ -256,11 +345,11 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     };
 
     // Iluminación arquitectónica PBR calibrada (Hemisférica + Solar con sombras + Relleno)
-    ifcHemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.78);
+    ifcHemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.65);
     ifcHemiLight.position.set(0, 80, 0);
     ifcScene.add(ifcHemiLight);
 
-    ifcSunLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+    ifcSunLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
     ifcSunLight.position.set(55, 85, 45);
     ifcSunLight.castShadow = ifcPbrHighQuality;
     ifcSunLight.shadow.mapSize.width = 2048;
@@ -563,7 +652,8 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
             bufferGeometry.computeVertexNormals();
 
             const col = placedGeometry.color;
-            const material = crearMaterialPBRCalibrado(col, categoriaKey);
+            const hintMat = extraerNombreMaterialOObjetoIFC(modelID, realElementExpressID);
+            const material = crearMaterialPBRCalibrado(col, categoriaKey, hintMat);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
@@ -904,6 +994,27 @@ function cerrarPanelFederacionIFC() {
     cerrarHerramientaDeBandeja("ifcFederationCard");
 }
 
+
+function alternarAmbienteVisorIFC() {
+    ifcDaylightMode = !ifcDaylightMode;
+    const lbl = document.getElementById("lblEnvTheme");
+    if (lbl) {
+        lbl.innerText = ifcDaylightMode ? "Luz Día" : "Estudio Oscuro";
+        lbl.style.color = ifcDaylightMode ? "#fbbf24" : "#38bdf8";
+    }
+    if (ifcScene) {
+        ifcScene.background = new THREE.Color(ifcDaylightMode ? 0xdbe4ee : 0x162032);
+    }
+    if (ifcHemiLight) {
+        ifcHemiLight.color.setHex(ifcDaylightMode ? 0xffffff : 0xf8fafc);
+        ifcHemiLight.groundColor.setHex(ifcDaylightMode ? 0x94a3b8 : 0x334155);
+        ifcHemiLight.intensity = ifcDaylightMode ? 0.72 : 0.65;
+    }
+    if (ifcSunLight) {
+        ifcSunLight.intensity = ifcDaylightMode ? 0.80 : 0.75;
+    }
+}
+
 function alternarCalidadVisualPBR() {
     ifcPbrHighQuality = !ifcPbrHighQuality;
     const lbl = document.getElementById("lblPbrQuality");
@@ -913,7 +1024,7 @@ function alternarCalidadVisualPBR() {
     }
     if (ifcRenderer) {
         ifcRenderer.shadowMap.enabled = ifcPbrHighQuality;
-        ifcRenderer.toneMappingExposure = ifcPbrHighQuality ? 1.08 : 1.0;
+        ifcRenderer.toneMappingExposure = ifcPbrHighQuality ? 0.94 : 0.90;
     }
     if (ifcSunLight) {
         ifcSunLight.castShadow = ifcPbrHighQuality;
@@ -1365,6 +1476,7 @@ function ejecutarHerramientaIFC(herramienta) {
     else if (herramienta === 'LINEAS') alternarAristasIFC();
     else if (herramienta === 'REJILLA') alternarCuadriculaIFC();
     else if (herramienta === 'PBR_QUALITY') alternarCalidadVisualPBR();
+    else if (herramienta === 'ENV_THEME') alternarAmbienteVisorIFC();
 }
 
 function desplegarMenuContextualIFC(event) {
