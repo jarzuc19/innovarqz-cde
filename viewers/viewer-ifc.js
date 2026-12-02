@@ -94,64 +94,10 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
     return "ARQ";
 }
 
-const ifcSurfaceMaterialsMap = {};
-
-function resolverNombreSuperficieSubGeometria(modelID, realElementExpressID, col) {
-    const r255 = Math.round((col.x || 0) * 255);
-    const g255 = Math.round((col.y || 0) * 255);
-    const b255 = Math.round((col.z || 0) * 255);
-    const a100 = Math.round(((col.w !== undefined ? col.w : 1) * 100));
-    const colorKey = `RGB_${r255}_${g255}_${b255}_A${a100}`;
-
-    let nombreDetectado = "";
-    try {
-        const line = ifcApiInstance.GetLine(modelID, realElementExpressID, true);
-        if (line && line.HasAssociations && Array.isArray(line.HasAssociations)) {
-            for (const assoc of line.HasAssociations) {
-                const mat = assoc.RelatingMaterial;
-                if (!mat) continue;
-                if (mat.Name && mat.Name.value) {
-                    nombreDetectado = String(mat.Name.value);
-                    break;
-                }
-                if (mat.ForLayerSet && Array.isArray(mat.ForLayerSet.MaterialLayers) && mat.ForLayerSet.MaterialLayers.length > 0) {
-                    const m0 = mat.ForLayerSet.MaterialLayers[0].Material;
-                    if (m0 && m0.Name && m0.Name.value) {
-                        nombreDetectado = String(m0.Name.value);
-                        break;
-                    }
-                }
-            }
-        }
-    } catch (e) {}
-
-    // Si el color es blanco/gris genérico pero el nombre de superficie/material indica un acabado específico
-    const esBlancoGenerico = (r255 > 225 && g255 > 225 && b255 > 225 && a100 >= 98);
-    const labelBase = nombreDetectado
-        ? `${nombreDetectado} (${colorKey.replace("RGB_", "").replace(/_A\d+/, "")})`
-        : (a100 < 98 ? `Vidrio / Translúcido (${a100}%)` : `Superficie (${r255}, ${g255}, ${b255})`);
-
-    return {
-        key: nombreDetectado ? `${nombreDetectado}__${colorKey}` : colorKey,
-        label: labelBase,
-        esBlancoGenerico
-    };
-}
-
-function crearMaterialPBRCalibrado(col, categoriaKey, surfaceInfo = null) {
-    let baseColor = new THREE.Color(col.x, col.y, col.z);
+function crearMaterialPBRCalibrado(col, categoriaKey) {
+    const baseColor = new THREE.Color(col.x, col.y, col.z);
     const opacity = (col.w !== undefined && col.w !== null) ? col.w : 1.0;
     const transparent = opacity < 0.98;
-
-    // Ajuste sutil solo por nombre explícito de superficie (nunca generalizando toda la categoría)
-    if (surfaceInfo && surfaceInfo.esBlancoGenerico && surfaceInfo.label) {
-        const low = surfaceInfo.label.toLowerCase();
-        if (low.includes("teja") || low.includes("terracota")) baseColor = new THREE.Color(0xa64432);
-        else if (low.includes("hierba") || low.includes("cesped") || low.includes("césped") || low.includes("grama") || low.includes("tierra")) baseColor = new THREE.Color(0x6b8e4e);
-        else if (low.includes("asfalto") || low.includes("pavimento")) baseColor = new THREE.Color(0x525866);
-        else if (low.includes("piedra") || low.includes("enchape") || low.includes("ladrillo")) baseColor = new THREE.Color(0xb89f82);
-        else if (low.includes("acero") || low.includes("metal") || low.includes("hierro")) baseColor = new THREE.Color(0x475569);
-    }
 
     let roughness = 0.68;
     let metalness = 0.05;
@@ -184,7 +130,7 @@ function crearMaterialPBRCalibrado(col, categoriaKey, surfaceInfo = null) {
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1
     });
-    mat.userData = { origOpacity: opacity, origTransparent: transparent, surfKey: surfaceInfo ? surfaceInfo.key : "", surfLabel: surfaceInfo ? surfaceInfo.label : "" };
+    mat.userData = { origOpacity: opacity, origTransparent: transparent };
     return mat;
 }
 
@@ -273,6 +219,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     cerrarPanelVisibilidadBIM();
     cerrarPanelFederacionIFC();
     cerrarPanelClashIFC();
+    cerrarPanelSolarIFC();
     ocultarMenuHerramientasIFC();
     ocultarMenuContextualIFC();
 
@@ -617,17 +564,7 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
             bufferGeometry.computeVertexNormals();
 
             const col = placedGeometry.color;
-            const surfInfo = resolverNombreSuperficieSubGeometria(modelID, realElementExpressID, col);
-            const material = crearMaterialPBRCalibrado(col, categoriaKey, surfInfo);
-
-            if (!ifcSurfaceMaterialsMap[surfInfo.key]) {
-                ifcSurfaceMaterialsMap[surfInfo.key] = {
-                    label: surfInfo.label,
-                    hex: "#" + material.color.getHexString(),
-                    materials: []
-                };
-            }
-            ifcSurfaceMaterialsMap[surfInfo.key].materials.push(material);
+            const material = crearMaterialPBRCalibrado(col, categoriaKey);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
@@ -745,6 +682,7 @@ function recalcularEntornoGlobalFederado(esInicial = false) {
     if (!esInicial && isSectionToolActive) {
         configurarPlanoCorte();
     }
+    actualizarPosicionSolarIFC();
 }
 
 function actualizarTituloVisorFederado() {
@@ -969,6 +907,82 @@ function cerrarPanelFederacionIFC() {
 }
 
 
+
+function alternarPanelSolarIFC() {
+    const card = document.getElementById("ifcSolarCard");
+    if (!card) return;
+    if (card.style.display === "block") {
+        cerrarPanelSolarIFC();
+    } else {
+        // Garantizar que las sombras PBR estén activas para visualizar el estudio solar
+        if (!ifcPbrHighQuality) alternarCalidadVisualPBR();
+        abrirHerramientaEnBandeja("ifcSolarCard");
+        actualizarPosicionSolarIFC();
+    }
+}
+
+function cerrarPanelSolarIFC() {
+    cerrarHerramientaDeBandeja("ifcSolarCard");
+}
+
+function obtenerCardinalDesdeGrados(deg) {
+    const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+    const idx = Math.round(((deg % 360) / 45)) % 8;
+    return dirs[idx];
+}
+
+function formatearHoraSolar(horaDecimal) {
+    const h = Math.floor(horaDecimal);
+    const m = Math.round((horaDecimal - h) * 60);
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+function actualizarPosicionSolarIFC() {
+    if (!ifcSunLight) return;
+    const azimutDeg = parseFloat(document.getElementById("solarAzimutSlider")?.value || "45");
+    const hora = parseFloat(document.getElementById("solarHourSlider")?.value || "10.5");
+
+    const lblAz = document.getElementById("solarAzimutLabel");
+    const lblHr = document.getElementById("solarHourLabel");
+    if (lblAz) lblAz.innerText = `${Math.round(azimutDeg)}° (${obtenerCardinalDesdeGrados(azimutDeg)})`;
+    if (lblHr) lblHr.innerText = formatearHoraSolar(hora);
+
+    // Trayectoria solar: 06:00 (salida, elevación baja) -> 12:00 (cenit alto) -> 18:00 (ocaso, elevación baja)
+    const progresoDia = (hora - 6) / 12; // 0.0 a 1.0
+    const elevacionRad = Math.max(0.08, Math.sin(progresoDia * Math.PI) * (Math.PI * 0.44));
+    // Recorrido este-oeste girado según el azimut de orientación del lote
+    const arcoHorizontalRad = ((azimutDeg - 90) + progresoDia * 180) * (Math.PI / 180);
+
+    const radio = Math.max(ifcModelBounds.maxDim || 35, 35) * 2.2;
+    const cx = ifcModelBounds.center.x || 0;
+    const cy = ifcModelBounds.center.y || 0;
+    const cz = ifcModelBounds.center.z || 0;
+
+    const horizDist = radio * Math.cos(elevacionRad);
+    ifcSunLight.position.set(
+        cx + horizDist * Math.sin(arcoHorizontalRad),
+        cy + radio * Math.sin(elevacionRad),
+        cz - horizDist * Math.cos(arcoHorizontalRad)
+    );
+    ifcSunLight.target.position.set(cx, cy, cz);
+    ifcSunLight.target.updateMatrixWorld();
+
+    // Temperatura de color e intensidad según altura solar (cálido en amanecer/atardecer, neutro al mediodía)
+    const factorCenit = Math.sin(progresoDia * Math.PI);
+    ifcSunLight.color.setHSL(0.08 + factorCenit * 0.04, 0.75 - factorCenit * 0.55, 0.68 + factorCenit * 0.25);
+    ifcSunLight.intensity = 0.45 + factorCenit * 0.42;
+}
+
+function restablecerEstudioSolarIFC() {
+    const az = document.getElementById("solarAzimutSlider");
+    const hr = document.getElementById("solarHourSlider");
+    if (az) az.value = "45";
+    if (hr) hr.value = "10.5";
+    actualizarPosicionSolarIFC();
+}
+
 function alternarAmbienteVisorIFC() {
     ifcDaylightMode = !ifcDaylightMode;
     const lbl = document.getElementById("lblEnvTheme");
@@ -1020,6 +1034,7 @@ function alternarPanelClashIFC() {
     if (!card) return;
     if (card.style.display === "block") {
         cerrarPanelClashIFC();
+    cerrarPanelSolarIFC();
     } else {
         abrirHerramientaEnBandeja("ifcClashCard");
     }
@@ -1203,6 +1218,7 @@ function limpiarRecursosIFC(ifcCont) {
     cerrarPanelNivelesIFC();
     cerrarPanelFederacionIFC();
     cerrarPanelClashIFC();
+    cerrarPanelSolarIFC();
 
     if (ifcAnimationId) {
         cancelAnimationFrame(ifcAnimationId);
@@ -1427,6 +1443,7 @@ function cancelarHerramientaActiva() {
     cerrarPanelVisibilidadBIM();
     cerrarPanelFederacionIFC();
     cerrarPanelClashIFC();
+    cerrarPanelSolarIFC();
     cerrarCardPropiedadesIFC();
     ocultarGuiaContextual();
 }
@@ -1451,6 +1468,7 @@ function ejecutarHerramientaIFC(herramienta) {
     else if (herramienta === 'REJILLA') alternarCuadriculaIFC();
     else if (herramienta === 'PBR_QUALITY') alternarCalidadVisualPBR();
     else if (herramienta === 'ENV_THEME') alternarAmbienteVisorIFC();
+    else if (herramienta === 'SOLAR') alternarPanelSolarIFC();
 }
 
 function desplegarMenuContextualIFC(event) {
@@ -2376,24 +2394,6 @@ function resaltarElementoIFC(mesh) {
     });
 }
 
-function cambiarColorSuperficiePorKey(surfKey, newHex) {
-    const entry = ifcSurfaceMaterialsMap[surfKey];
-    if (!entry) return;
-    entry.hex = newHex;
-    entry.materials.forEach(mat => {
-        if (mat && mat.color) {
-            mat.color.set(newHex);
-            mat.needsUpdate = true;
-        }
-    });
-    if (originalMaterial && originalMaterial.userData && originalMaterial.userData.surfKey === surfKey) {
-        originalMaterial.color.set(newHex);
-        originalMaterial.needsUpdate = true;
-    }
-    const hexLabel = document.getElementById(`hexLbl_${surfKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
-    if (hexLabel) hexLabel.innerText = newHex.toUpperCase();
-}
-
 function mostrarPropiedadesElementoIFC(userData) {
     const card = document.getElementById("ifcPropertyCard");
     const title = document.getElementById("ifcPropTitle");
@@ -2425,54 +2425,6 @@ function mostrarPropiedadesElementoIFC(userData) {
         } catch (e) {
             console.warn("Propiedad no consultable directamente:", e);
         }
-    }
-
-    // Recopilar todos los colores/superficies que componen este elemento (uno o más sub-componentes)
-    const subMallasElemento = ifcMeshesList.filter(
-        m => m.userData.modelID === userData.modelID && m.userData.expressID === userData.expressID
-    );
-    const superficiesDelElemento = new Map();
-    subMallasElemento.forEach(m => {
-        const mat = (m === highlightedMesh && originalMaterial) ? originalMaterial : m.material;
-        if (!mat || !mat.color) return;
-        const sKey = mat.userData?.surfKey || ("#" + mat.color.getHexString());
-        if (!superficiesDelElemento.has(sKey)) {
-            const hexVal = "#" + mat.color.getHexString();
-            const r = Math.round(mat.color.r * 255);
-            const g = Math.round(mat.color.g * 255);
-            const b = Math.round(mat.color.b * 255);
-            const opPct = Math.round((mat.opacity ?? 1) * 100);
-            superficiesDelElemento.set(sKey, {
-                surfKey: sKey,
-                hex: hexVal,
-                rgbText: `RGB(${r}, ${g}, ${b})${opPct < 100 ? ` · ${opPct}% opaco` : ''}`,
-                label: mat.userData?.surfLabel || (opPct < 100 ? "Vidrio / Translúcido" : "Acabado sólido"),
-                count: 1
-            });
-        } else {
-            superficiesDelElemento.get(sKey).count++;
-        }
-    });
-
-    if (superficiesDelElemento.size > 0) {
-        html += `<div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #334155;">
-            <strong style="color:#fbbf24; font-size:0.7rem;">🎨 Colores / Acabados del Elemento (${superficiesDelElemento.size}):</strong>
-            <div style="display:flex; flex-direction:column; gap:5px; margin-top:5px;">`;
-
-        superficiesDelElemento.forEach(item => {
-            const safeKey = item.surfKey.replace(/'/g, "\'");
-            const domSafeId = item.surfKey.replace(/[^a-zA-Z0-9_-]/g, "_");
-            html += `
-                <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.75); border:1px solid #334155; border-radius:4px; padding:4px 7px; gap:6px;">
-                    <div style="min-width:0; flex:1;">
-                        <div style="font-size:0.7rem; color:#f8fafc; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${item.label}">${item.label}</div>
-                        <small id="hexLbl_${domSafeId}" style="font-size:0.65rem; color:#94a3b8;">${item.rgbText}</small>
-                    </div>
-                    <input type="color" value="${item.hex}" onchange="cambiarColorSuperficiePorKey('${safeKey}', this.value)" title="Ajustar color de este acabado" style="width:26px; height:22px; border:none; background:none; cursor:pointer; padding:0; flex-shrink:0;">
-                </div>
-            `;
-        });
-        html += `</div></div>`;
     }
 
     content.innerHTML = html;
