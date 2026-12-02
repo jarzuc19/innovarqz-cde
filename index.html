@@ -667,7 +667,10 @@
                             <span>✨ Calidad Visual: <strong id="lblPbrQuality" style="color:#10b981;">PBR Alto</strong></span>
                         </div>
                         <div class="menu-tool-row" onclick="ejecutarHerramientaIFC('ENV_THEME')">
-                            <span>☀️ Ambiente: <strong id="lblEnvTheme" style="color:#38bdf8;">Estudio Oscuro</strong></span>
+                            <span>🌗 Ambiente: <strong id="lblEnvTheme" style="color:#38bdf8;">Estudio Oscuro</strong></span>
+                        </div>
+                        <div class="menu-tool-row" onclick="ejecutarHerramientaIFC('SOLAR')">
+                            <span>☀️ Estudio Solar (Asoleamiento)</span>
                         </div>
                     </div>
 
@@ -685,6 +688,45 @@
                     </div>
 
                     <div id="ifcSideTray" class="ifc-side-tray">
+                        <div id="ifcSolarCard" class="ifc-tray-card" style="border-left: 3px solid #f59e0b;">
+                            <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
+                                <div class="tray-card-title" style="color: #fbbf24;">
+                                    <span>☀️ Estudio Solar (Asoleamiento)</span>
+                                </div>
+                                <div class="tray-card-actions">
+                                    <button type="button" class="btn-tray-toggle" title="Minimizar / Expandir">▾</button>
+                                    <button type="button" class="btn-tray-close" onclick="event.stopPropagation(); cerrarPanelSolarIFC();" title="Cerrar panel">✕</button>
+                                </div>
+                            </div>
+                            <div class="tray-card-body">
+                                <div style="margin-bottom:8px;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:3px;">
+                                        <span>Orientación Salida / Norte (Azimut):</span>
+                                        <strong id="solarAzimutLabel" style="color:#38bdf8;">45° (NE)</strong>
+                                    </div>
+                                    <input type="range" id="solarAzimutSlider" min="0" max="360" value="45" oninput="actualizarPosicionSolarIFC()" style="width:100%; cursor:pointer;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:#64748b;">
+                                        <span>N (0°)</span><span>E (90°)</span><span>S (180°)</span><span>O (270°)</span><span>N (360°)</span>
+                                    </div>
+                                </div>
+
+                                <div style="margin-bottom:6px;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:3px;">
+                                        <span>Hora del Día (Trayectoria Solar):</span>
+                                        <strong id="solarHourLabel" style="color:#fbbf24;">10:30 AM</strong>
+                                    </div>
+                                    <input type="range" id="solarHourSlider" min="6" max="18" step="0.25" value="10.5" oninput="actualizarPosicionSolarIFC()" style="width:100%; cursor:pointer;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:#64748b;">
+                                        <span>06:00 (Salida)</span><span>12:00 (Cenit)</span><span>18:00 (Ocaso)</span>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:6px; border-top:1px solid #334155;">
+                                    <small style="font-size:0.65rem; color:#94a3b8;">Activa sombras PBR en tiempo real</small>
+                                    <button type="button" onclick="restablecerEstudioSolarIFC()" style="background:#334155; border:1px solid #475569; color:#cbd5e1; border-radius:4px; padding:2px 7px; font-size:0.66rem; cursor:pointer;">Reiniciar</button>
+                                </div>
+                            </div>
+                        </div>
                         <div id="ifcFederationCard" class="ifc-tray-card" style="border-left: 3px solid #a855f7;">
                             <div class="tray-card-header" onclick="alternarColapsoBandejaCard(this)">
                                 <div class="tray-card-title" style="color: #c084fc;">
