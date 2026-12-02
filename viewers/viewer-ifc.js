@@ -94,11 +94,64 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
     return "ARQ";
 }
 
-function crearMaterialPBRCalibrado(col, categoriaKey) {
-    // Respeta fielmente el color RGB y transparencia (w) nativos de cada sub-pieza/cara del IFC
-    const baseColor = new THREE.Color(col.x, col.y, col.z);
+const ifcSurfaceMaterialsMap = {};
+
+function resolverNombreSuperficieSubGeometria(modelID, realElementExpressID, col) {
+    const r255 = Math.round((col.x || 0) * 255);
+    const g255 = Math.round((col.y || 0) * 255);
+    const b255 = Math.round((col.z || 0) * 255);
+    const a100 = Math.round(((col.w !== undefined ? col.w : 1) * 100));
+    const colorKey = `RGB_${r255}_${g255}_${b255}_A${a100}`;
+
+    let nombreDetectado = "";
+    try {
+        const line = ifcApiInstance.GetLine(modelID, realElementExpressID, true);
+        if (line && line.HasAssociations && Array.isArray(line.HasAssociations)) {
+            for (const assoc of line.HasAssociations) {
+                const mat = assoc.RelatingMaterial;
+                if (!mat) continue;
+                if (mat.Name && mat.Name.value) {
+                    nombreDetectado = String(mat.Name.value);
+                    break;
+                }
+                if (mat.ForLayerSet && Array.isArray(mat.ForLayerSet.MaterialLayers) && mat.ForLayerSet.MaterialLayers.length > 0) {
+                    const m0 = mat.ForLayerSet.MaterialLayers[0].Material;
+                    if (m0 && m0.Name && m0.Name.value) {
+                        nombreDetectado = String(m0.Name.value);
+                        break;
+                    }
+                }
+            }
+        }
+    } catch (e) {}
+
+    // Si el color es blanco/gris genérico pero el nombre de superficie/material indica un acabado específico
+    const esBlancoGenerico = (r255 > 225 && g255 > 225 && b255 > 225 && a100 >= 98);
+    const labelBase = nombreDetectado
+        ? `${nombreDetectado} (${colorKey.replace("RGB_", "").replace(/_A\d+/, "")})`
+        : (a100 < 98 ? `Vidrio / Translúcido (${a100}%)` : `Superficie (${r255}, ${g255}, ${b255})`);
+
+    return {
+        key: nombreDetectado ? `${nombreDetectado}__${colorKey}` : colorKey,
+        label: labelBase,
+        esBlancoGenerico
+    };
+}
+
+function crearMaterialPBRCalibrado(col, categoriaKey, surfaceInfo = null) {
+    let baseColor = new THREE.Color(col.x, col.y, col.z);
     const opacity = (col.w !== undefined && col.w !== null) ? col.w : 1.0;
     const transparent = opacity < 0.98;
+
+    // Ajuste sutil solo por nombre explícito de superficie (nunca generalizando toda la categoría)
+    if (surfaceInfo && surfaceInfo.esBlancoGenerico && surfaceInfo.label) {
+        const low = surfaceInfo.label.toLowerCase();
+        if (low.includes("teja") || low.includes("terracota")) baseColor = new THREE.Color(0xa64432);
+        else if (low.includes("hierba") || low.includes("cesped") || low.includes("césped") || low.includes("grama") || low.includes("tierra")) baseColor = new THREE.Color(0x6b8e4e);
+        else if (low.includes("asfalto") || low.includes("pavimento")) baseColor = new THREE.Color(0x525866);
+        else if (low.includes("piedra") || low.includes("enchape") || low.includes("ladrillo")) baseColor = new THREE.Color(0xb89f82);
+        else if (low.includes("acero") || low.includes("metal") || low.includes("hierro")) baseColor = new THREE.Color(0x475569);
+    }
 
     let roughness = 0.68;
     let metalness = 0.05;
@@ -213,6 +266,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     clashHighlightedMeshes.clear();
 
     Object.keys(ifcCategoriesMap).forEach(k => delete ifcCategoriesMap[k]);
+    Object.keys(ifcSurfaceMaterialsMap).forEach(k => delete ifcSurfaceMaterialsMap[k]);
 
     limpiarMedicionIFC();
     cancelarHerramientaActiva();
@@ -564,7 +618,17 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
             bufferGeometry.computeVertexNormals();
 
             const col = placedGeometry.color;
-            const material = crearMaterialPBRCalibrado(col, categoriaKey);
+            const surfInfo = resolverNombreSuperficieSubGeometria(modelID, realElementExpressID, col);
+            const material = crearMaterialPBRCalibrado(col, categoriaKey, surfInfo);
+
+            if (!ifcSurfaceMaterialsMap[surfInfo.key]) {
+                ifcSurfaceMaterialsMap[surfInfo.key] = {
+                    label: surfInfo.label,
+                    hex: "#" + material.color.getHexString(),
+                    materials: []
+                };
+            }
+            ifcSurfaceMaterialsMap[surfInfo.key].materials.push(material);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
@@ -1220,7 +1284,49 @@ function cerrarPanelVisibilidadBIM() {
     cerrarHerramientaDeBandeja("ifcVisibilityCard");
 }
 
+function actualizarColorSuperficieIFC(surfKey, newHex) {
+    const entry = ifcSurfaceMaterialsMap[surfKey];
+    if (!entry) return;
+    entry.hex = newHex;
+    entry.materials.forEach(mat => {
+        if (mat && mat.color) {
+            mat.color.set(newHex);
+            mat.needsUpdate = true;
+        }
+    });
+}
+
+function renderizarPaletaSuperficiesIFC() {
+    const matList = document.getElementById("ifcMaterialsPaletteList");
+    if (!matList) return;
+    matList.innerHTML = "";
+
+    const keys = Object.keys(ifcSurfaceMaterialsMap).sort((a, b) => {
+        return ifcSurfaceMaterialsMap[b].materials.length - ifcSurfaceMaterialsMap[a].materials.length;
+    });
+
+    if (keys.length === 0) {
+        matList.innerHTML = `<small style="color:#64748b;">Sin superficies indexadas.</small>`;
+        return;
+    }
+
+    keys.forEach(key => {
+        const entry = ifcSurfaceMaterialsMap[key];
+        const safeKey = key.replace(/'/g, "\'");
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.6); padding:4px 8px; border-radius:4px; font-size:0.7rem; gap:6px;";
+        row.innerHTML = `
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;" title="${entry.label}">
+                ${entry.label} <small style="color:#94a3b8;">(${entry.materials.length})</small>
+            </span>
+            <input type="color" value="${entry.hex}" onchange="actualizarColorSuperficieIFC('${safeKey}', this.value)" title="Personalizar tono de esta superficie en pantalla" style="width:24px; height:20px; border:none; background:none; cursor:pointer; padding:0; flex-shrink:0;">
+        `;
+        matList.appendChild(row);
+    });
+}
+
 function renderizarTogglesCategoriasBIM() {
+    renderizarPaletaSuperficiesIFC();
     const container = document.getElementById("ifcCategoryTogglesList");
     if (!container) return;
     container.innerHTML = "";
