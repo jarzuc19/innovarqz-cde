@@ -1,5 +1,5 @@
 /* ==============================================================================
-   VARIABLES GENERALES Y BASE CDE INNOVARQZ (VERSIÓN 2.5)
+   VARIABLES GENERALES Y BASE CDE INNOVARQZ (VERSIÓN 3.0)
    ============================================================================== */
 :root {
     --bg-dark: #0b1120;
@@ -359,7 +359,7 @@ tr:hover {
 }
 
 /* ==============================================================================
-   PANEL DE REVISIÓN Y MODAL DE FIRMA DIGITAL DEL CLIENTE (VERSIÓN 2.5)
+   PANEL DE REVISIÓN Y MODAL DE FIRMA DIGITAL DEL CLIENTE (VERSIÓN 3.0)
    ============================================================================== */
 #clientApprovalCard {
     border-left: 4px solid var(--accent-copper);
@@ -605,7 +605,7 @@ tr:hover {
 }
 
 /* ==============================================================================
-   COMPONENTES EXCLUSIVOS VISOR 3D (VERSIÓN 2.5)
+   COMPONENTES EXCLUSIVOS VISOR 3D (VERSIÓN 3.0)
    ============================================================================== */
 /* Botonera superior de accesos fijos */
 #ifcMainToolbar {
