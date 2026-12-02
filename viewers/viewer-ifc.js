@@ -94,116 +94,27 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
     return "ARQ";
 }
 
-function extraerNombreMaterialOObjetoIFC(modelID, expressID) {
-    try {
-        const line = ifcApiInstance.GetLine(modelID, expressID, true);
-        if (!line) return "";
-        const textos = [];
-        if (line.Name && line.Name.value) textos.push(String(line.Name.value));
-        if (line.ObjectType && line.ObjectType.value) textos.push(String(line.ObjectType.value));
-        if (line.Description && line.Description.value) textos.push(String(line.Description.value));
-        if (line.Tag && line.Tag.value) textos.push(String(line.Tag.value));
-        if (line.HasAssociations && Array.isArray(line.HasAssociations)) {
-            line.HasAssociations.forEach(assoc => {
-                const mat = assoc.RelatingMaterial;
-                if (mat) {
-                    if (mat.Name && mat.Name.value) textos.push(String(mat.Name.value));
-                    if (mat.ForLayerSet && mat.ForLayerSet.LayerSetName && mat.ForLayerSet.LayerSetName.value) {
-                        textos.push(String(mat.ForLayerSet.LayerSetName.value));
-                    }
-                    if (mat.ForLayerSet && Array.isArray(mat.ForLayerSet.MaterialLayers)) {
-                        mat.ForLayerSet.MaterialLayers.forEach(ly => {
-                            if (ly.Material && ly.Material.Name && ly.Material.Name.value) {
-                                textos.push(String(ly.Material.Name.value));
-                            }
-                        });
-                    }
-                    if (Array.isArray(mat.Materials)) {
-                        mat.Materials.forEach(m => {
-                            if (m.Name && m.Name.value) textos.push(String(m.Name.value));
-                        });
-                    }
-                }
-            });
-        }
-        return textos.join(" ").toLowerCase();
-    } catch (e) {
-        return "";
-    }
-}
+function crearMaterialPBRCalibrado(col, categoriaKey) {
+    // Respeta fielmente el color RGB y transparencia (w) nativos de cada sub-pieza/cara del IFC
+    const baseColor = new THREE.Color(col.x, col.y, col.z);
+    const opacity = (col.w !== undefined && col.w !== null) ? col.w : 1.0;
+    const transparent = opacity < 0.98;
 
-function resolverColorArquitectonicoInteligente(col, categoriaKey, hintTexto) {
-    const r = col.x, g = col.y, b = col.z;
-    const esBlancoLavado = (r > 0.87 && g > 0.87 && b > 0.87);
-    const esGrisNeutro = (Math.abs(r - g) < 0.04 && Math.abs(g - b) < 0.04 && r > 0.72);
-    const sinColorPropio = esBlancoLavado || esGrisNeutro;
-
-    const hint = (hintTexto || "").toLowerCase();
-
-    if (sinColorPropio && hint) {
-        if (hint.includes("teja") || hint.includes("terracota") || hint.includes("arcilla") || hint.includes("roof")) {
-            return new THREE.Color(0xa64432);
-        }
-        if (hint.includes("asfalto") || hint.includes("via") || hint.includes("vía") || hint.includes("calzada") || hint.includes("pavimento")) {
-            return new THREE.Color(0x525866);
-        }
-        if (hint.includes("tierra") || hint.includes("terreno") || hint.includes("cesped") || hint.includes("césped") || hint.includes("grama") || hint.includes("paisaje")) {
-            return new THREE.Color(0x7c8b6f);
-        }
-        if (hint.includes("piedra") || hint.includes("enchape") || hint.includes("ladrillo") || hint.includes("mampost")) {
-            return new THREE.Color(0xb89f82);
-        }
-        if (hint.includes("acero") || hint.includes("metal") || hint.includes("hierro") || hint.includes("aluminio") || hint.includes("perfil")) {
-            return new THREE.Color(0x475569);
-        }
-        if (hint.includes("madera") || hint.includes("roble") || hint.includes("cedro") || hint.includes("wood")) {
-            return new THREE.Color(0x5c3a21);
-        }
-        if (hint.includes("concreto") || hint.includes("hormigon") || hint.includes("hormigón") || hint.includes("cemento")) {
-            return new THREE.Color(0x9ca3af);
-        }
-    }
-
-    if (sinColorPropio) {
-        if (categoriaKey === "ROOF") return new THREE.Color(0xa64432);
-        if (categoriaKey === "SITE" || categoriaKey === "GEOGRAPHICELEMENT") return new THREE.Color(0x7d8471);
-        if (categoriaKey === "MEMBER" || categoriaKey === "PLATE") return new THREE.Color(0x475569);
-        if (categoriaKey === "BEAM" || categoriaKey === "COLUMN") return new THREE.Color(0x64748b);
-        if (categoriaKey === "FOOTING" || categoriaKey === "PILE") return new THREE.Color(0x78716c);
-        if (categoriaKey === "DOOR") return new THREE.Color(0x5c3a21);
-        if (categoriaKey === "SLAB") return new THREE.Color(0xb8bec7);
-        if (categoriaKey === "WALL" || categoriaKey === "WALLSTANDARDCASE") return new THREE.Color(0xe6e8ec);
-    }
-
-    if (esBlancoLavado) {
-        return new THREE.Color(0xe8eaed);
-    }
-    return new THREE.Color(r, g, b);
-}
-
-function crearMaterialPBRCalibrado(col, categoriaKey, hintTexto = "") {
-    const baseColor = resolverColorArquitectonicoInteligente(col, categoriaKey, hintTexto);
-    let opacity = col.w;
-    let transparent = opacity < 0.95;
-    let roughness = 0.72;
+    let roughness = 0.68;
     let metalness = 0.05;
 
-    if (categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
+    if (transparent || categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
         roughness = 0.12;
-        metalness = 0.18;
-        if (opacity >= 0.95) {
-            opacity = 0.36;
-            transparent = true;
-        }
+        metalness = 0.15;
     } else if (["FLOWSEGMENT", "PIPESEGMENT", "DUCTSEGMENT", "FLOWFITTING", "RAILING", "PLATE", "MEMBER"].includes(categoriaKey)) {
-        roughness = 0.34;
-        metalness = 0.45;
+        roughness = 0.35;
+        metalness = 0.40;
     } else if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE", "SITE"].includes(categoriaKey)) {
-        roughness = 0.85;
+        roughness = 0.80;
         metalness = 0.03;
     } else if (["ROOF", "COVERING"].includes(categoriaKey)) {
-        roughness = 0.62;
-        metalness = 0.08;
+        roughness = 0.60;
+        metalness = 0.06;
     }
 
     const mat = new THREE.MeshStandardMaterial({
@@ -213,6 +124,7 @@ function crearMaterialPBRCalibrado(col, categoriaKey, hintTexto = "") {
         roughness: roughness,
         metalness: metalness,
         side: THREE.DoubleSide,
+        depthWrite: !transparent,
         clippingPlanes: [ifcClippingPlane],
         clipShadows: true,
         polygonOffset: true,
@@ -652,8 +564,7 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
             bufferGeometry.computeVertexNormals();
 
             const col = placedGeometry.color;
-            const hintMat = extraerNombreMaterialOObjetoIFC(modelID, realElementExpressID);
-            const material = crearMaterialPBRCalibrado(col, categoriaKey, hintMat);
+            const material = crearMaterialPBRCalibrado(col, categoriaKey);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
