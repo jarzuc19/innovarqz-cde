@@ -1113,33 +1113,33 @@
                 <div id="projectStep4" class="wizard-step-panel">
                     <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 10px;">
                         <span style="font-size:0.74rem; color:#38bdf8; font-weight:bold; display:block; margin-bottom:6px;">A. Vincular Usuario Ya Registrado en el Directorio CDE</span>
-                        <div style="display:grid; grid-template-columns: 2fr 1.4fr auto; gap:6px; align-items:center;">
-                            <select id="wizardExistingUserSelect" style="font-size:0.76rem; padding:6px;">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:6px; align-items:center;">
+                            <select id="wizardExistingUserSelect" style="width:100%; min-width:0; font-size:0.75rem; padding:6px;">
                                 <option value="">-- Seleccionar usuario existente --</option>
                             </select>
-                            <select id="wizardExistingUserRole" style="font-size:0.76rem; padding:6px;">
+                            <select id="wizardExistingUserRole" style="width:100%; min-width:0; font-size:0.75rem; padding:6px;">
                                 <option value="CLIENTE">CLIENTE (PUBLISHED)</option>
                                 <option value="MODELADOR">MODELADOR (WIP + SHARED)</option>
                                 <option value="REVISOR_EXTERNO">REVISOR EXTERNO (SHARED + PUB)</option>
                                 <option value="SUPER_ADMIN">SUPER_ADMIN (Acceso Total)</option>
                             </select>
-                            <button type="button" class="btn-secondary" style="font-size:0.74rem; padding:6px 10px; border-color:#38bdf8; color:#38bdf8;" onclick="vincularUsuarioExistenteWizard()">+ Vincular</button>
+                            <button type="button" class="btn-secondary" style="width:100%; font-size:0.74rem; padding:6px 10px; border-color:#38bdf8; color:#38bdf8; text-align:center;" onclick="vincularUsuarioExistenteWizard()">+ Vincular Usuario</button>
                         </div>
                     </div>
 
                     <div style="background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px 10px;">
                         <span style="font-size:0.74rem; color:#10b981; font-weight:bold; display:block; margin-bottom:6px;">B. Registrar Nuevo Usuario (Cliente o Especialista) y Asignar</span>
-                        <div style="display:grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr auto; gap:6px; align-items:center;">
-                            <input type="text" id="wizNewUserName" placeholder="Nombre completo" style="font-size:0.74rem; padding:6px;">
-                            <input type="email" id="wizNewUserEmail" placeholder="Correo (OTP)" style="font-size:0.74rem; padding:6px;">
-                            <input type="text" id="wizNewUserCompany" placeholder="Empresa / Particular" style="font-size:0.74rem; padding:6px;">
-                            <select id="wizNewUserRole" style="font-size:0.74rem; padding:6px;">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:6px; align-items:center;">
+                            <input type="text" id="wizNewUserName" placeholder="Nombre completo" style="width:100%; min-width:0; font-size:0.74rem; padding:6px;">
+                            <input type="email" id="wizNewUserEmail" placeholder="Correo (OTP)" style="width:100%; min-width:0; font-size:0.74rem; padding:6px;">
+                            <input type="text" id="wizNewUserCompany" placeholder="Empresa / Particular" style="width:100%; min-width:0; font-size:0.74rem; padding:6px;">
+                            <select id="wizNewUserRole" style="width:100%; min-width:0; font-size:0.74rem; padding:6px;">
                                 <option value="CLIENTE" selected>CLIENTE</option>
                                 <option value="MODELADOR">MODELADOR</option>
                                 <option value="REVISOR_EXTERNO">REVISOR_EXTERNO</option>
                                 <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                             </select>
-                            <button type="button" class="btn-primary" style="font-size:0.74rem; padding:6px 10px; background:#10b981;" onclick="agregarNuevoUsuarioWizard()">+ Añadir</button>
+                            <button type="button" class="btn-primary" style="width:100%; font-size:0.74rem; padding:6px 10px; background:#10b981; text-align:center;" onclick="agregarNuevoUsuarioWizard()">+ Añadir a Lista</button>
                         </div>
                     </div>
 
@@ -1181,29 +1181,29 @@
                 <button type="button" onclick="closeProjectTeamModal()" style="background:none; border:none; color:#94a3b8; font-size:1.2rem; cursor:pointer;">✕</button>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr auto; gap:6px; margin-bottom:10px; background:#0f172a; padding:8px; border-radius:6px; border:1px solid #334155;">
-                <input type="text" id="teamQuickName" placeholder="Nombre completo" style="font-size:0.75rem; padding:6px;">
-                <input type="email" id="teamQuickEmail" placeholder="Correo electrónico (OTP)" style="font-size:0.75rem; padding:6px;">
-                <input type="text" id="teamQuickCompany" placeholder="Empresa / Entidad" style="font-size:0.75rem; padding:6px;">
-                <select id="teamQuickRole" style="font-size:0.75rem; padding:6px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px; margin-bottom:10px; background:#0f172a; padding:10px; border-radius:6px; border:1px solid #334155; align-items:center;">
+                <input type="text" id="teamQuickName" placeholder="Nombre completo" style="width:100%; min-width:0; font-size:0.75rem; padding:7px 8px;">
+                <input type="email" id="teamQuickEmail" placeholder="Correo electrónico (OTP)" style="width:100%; min-width:0; font-size:0.75rem; padding:7px 8px;">
+                <input type="text" id="teamQuickCompany" placeholder="Empresa / Entidad" style="width:100%; min-width:0; font-size:0.75rem; padding:7px 8px;">
+                <select id="teamQuickRole" style="width:100%; min-width:0; font-size:0.75rem; padding:7px 8px;">
                     <option value="CLIENTE">CLIENTE (PUBLISHED)</option>
                     <option value="MODELADOR">MODELADOR (WIP + SHARED)</option>
                     <option value="REVISOR_EXTERNO">REVISOR_EXTERNO</option>
                     <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                 </select>
-                <button type="button" class="btn-primary" style="font-size:0.75rem; padding:6px 12px;" onclick="guardarPermisoProyectoActivo()">Guardar</button>
+                <button type="button" class="btn-primary" style="width:100%; font-size:0.76rem; padding:7px 12px; background:#10b981; text-align:center;" onclick="guardarPermisoProyectoActivo()">💾 Guardar Permiso</button>
             </div>
 
-            <div style="overflow-y:auto; flex:1; border:1px solid #334155; border-radius:6px;">
-                <table style="width:100%; border-collapse:collapse; font-size:0.76rem;">
+            <div style="overflow:auto; flex:1; border:1px solid #334155; border-radius:6px;">
+                <table style="width:100%; min-width:0; border-collapse:collapse; font-size:0.74rem;">
                     <thead>
                         <tr style="background:#0f172a; color:#94a3b8; text-align:left;">
-                            <th style="padding:6px;">Participante</th>
-                            <th style="padding:6px;">Correo (OTP)</th>
-                            <th style="padding:6px;">Empresa</th>
-                            <th style="padding:6px;">Rol ISO</th>
-                            <th style="padding:6px;">Contenedores</th>
-                            <th style="padding:6px;">Acción</th>
+                            <th style="padding:6px 8px;">Participante</th>
+                            <th style="padding:6px 8px;">Correo (OTP)</th>
+                            <th style="padding:6px 8px;">Empresa</th>
+                            <th style="padding:6px 8px;">Rol ISO</th>
+                            <th style="padding:6px 8px;">Contenedores</th>
+                            <th style="padding:6px 8px; text-align:center;">Acción</th>
                         </tr>
                     </thead>
                     <tbody id="activeProjectTeamBody"></tbody>
