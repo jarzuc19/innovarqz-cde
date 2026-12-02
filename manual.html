@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manual de Operación CDE v2.8 | InnovArqZ Soluciones Integrales S.A.S.</title>
+    <title>Manual de Operación CDE v3.0 | InnovArqZ Soluciones Integrales S.A.S.</title>
     <style>
         :root {
             --bg-main: #0b1120;
@@ -434,14 +434,14 @@
             <div class="sidebar-brand">Innov<span>ArqZ</span></div>
             <button class="btn-close-sidebar" onclick="toggleSidebar()">✕</button>
         </div>
-        <div class="sidebar-sub">Estándar CDE ISO 19650 — v2.8 (2026)</div>
+        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.0 (2026)</div>
 
         <div class="search-box">
             <input type="text" id="manualSearch" placeholder="Buscar token, categoría, herramienta..." onkeyup="filterManual()">
         </div>
 
         <ul class="nav-sections" id="sidebarLinks">
-            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v2.8</a></li>
+            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.0</a></li>
             <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro por Token OTP (6 Dígitos)</a></li>
             <li><a href="#roles" onclick="closeSidebarOnMobile()">3. Matriz de Roles, Contadores y Búsqueda</a></li>
             <li><a href="#cde-cycle" onclick="closeSidebarOnMobile()">4. Ciclo de Información ISO 19650</a></li>
@@ -457,33 +457,41 @@
             <li><a href="#capturas" onclick="closeSidebarOnMobile()">14. Capturas e Informes Técnicos PDF</a></li>
             <li><a href="#retiro-archived" onclick="closeSidebarOnMobile()">15. Retiro a Histórico (04_ARCHIVED)</a></li>
             <li><a href="#actas" onclick="closeSidebarOnMobile()">16. Actas, Firma Digital y Bitácora QR</a></li>
-            <li><a href="#propiedad-intelectual" onclick="closeSidebarOnMobile()">17. Propiedad Intelectual y Licenciamiento</a></li>
+            <li><a href="#bep-tidp-oc" onclick="closeSidebarOnMobile()">17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio</a></li>
+            <li><a href="#federacion-clash-solar" onclick="closeSidebarOnMobile()">18. Federación Multi-Modelo, Clash y Estudio Solar</a></li>
+            <li><a href="#propiedad-intelectual" onclick="closeSidebarOnMobile()">19. Propiedad Intelectual y Licenciamiento</a></li>
         </ul>
     </aside>
 
     <main class="manual-content">
         <header class="manual-header">
             <h1>Manual de Operación del Entorno Común de Datos (CDE)</h1>
-            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales S.A.S. • Edición 2026 (Versión 2.8)</p>
+            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales S.A.S. • Edición 2026 (Versión 3.0)</p>
         </header>
 
         <!-- CAPÍTULO 1 -->
         <section class="manual-chapter" id="intro">
-            <h2>1. Introducción y Arquitectura v2.8</h2>
+            <h2>1. Introducción y Arquitectura v3.0</h2>
             <p>El Entorno Común de Datos (CDE) de <strong>InnovArqZ Soluciones Integrales S.A.S.</strong> centraliza la gestión, revisión, auditoría y entrega de documentación técnica multidisciplinar en proyectos de consultoría BIM/CIM, arquitectura e ingeniería civil.</p>
             <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, garantizando el cumplimiento estricto del estándar internacional <strong>ISO 19650-2</strong>.</p>
             <div class="card-tip">
-                <strong>Novedades Clave Versión 2.8:</strong> Arquitectura modular desacoplada (<code>viewers/</code> y <code>documents/</code>), autenticación sin contraseñas estáticas mediante <strong>Token OTP dinámico de 6 dígitos</strong>, indicadores circulares de progreso en tiempo real (<code>0%–100%</code>), ordenamiento cronológico estricto (más reciente arriba) y doble respaldo documental en cierre (Acta de Satisfacción + Certificado PDF/CSV de Bitácora vinculado por QR).
+                <strong>Novedades Clave Versión 3.0:</strong>
+                <ul style="margin-top:6px; margin-bottom:0;">
+                    <li><strong>Gobernanza Contractual BEP, TIDP y KPIs:</strong> Asistente unificado de creación de proyectos con generación automática del Plan de Ejecución BIM (BEP) en PDF, matriz de hitos esperados (TIDP), semáforos de cumplimiento e indicadores KPI en tiempo real.</li>
+                    <li><strong>Control de Alcance y Órdenes de Cambio (OC):</strong> Escalamiento directo de observaciones técnicas a Órdenes de Cambio con congelamiento preventivo de hitos, firma digital del cliente y recalibración automática del cronograma.</li>
+                    <li><strong>Visor 3D Federado, PBR y Estudio Solar:</strong> Carga aditiva multi-modelo (<code>ARQ + EST + MEP</code>), modo translúcido por disciplina, filtro de duplicidades estructurales en arquitectura, detección espacial de cruces (<em>Clash Detection</em>) y simulación solar paramétrica (azimut y hora del día).</li>
+                    <li><strong>Seguridad OTP y Doble Respaldo Documental:</strong> Acceso por token dinámico de 6 dígitos, indicadores circulares de progreso (<code>0%–100%</code>) y Actas de Satisfacción vinculadas por QR al Certificado de Bitácora en Drive.</li>
+                </ul>
             </div>
         </section>
 
         <!-- CAPÍTULO 2 -->
         <section class="manual-chapter" id="seguridad-otp">
             <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y Gestión de Sesión</h2>
-            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 2.8 elimina las contraseñas fijas y adopta un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> enviado directamente al correo autorizado del usuario.</p>
+            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.0 elimina las contraseñas fijas y adopta un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> enviado directamente al correo autorizado del usuario.</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Flujo de Autenticación de Doble Verificación (OTP v2.8)</h4>
+                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.0)</h4>
                 <svg width="100%" height="105" viewBox="0 0 740 105" style="margin: 0 auto; display: block;">
                     <rect x="10" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
                     <text x="90" y="47" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">1. Correo Registrado</text>
@@ -1060,11 +1068,11 @@
 
         <!-- CAPÍTULO 16 -->
         <section class="manual-chapter" id="actas">
-            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v2.8)</h2>
-            <p>La <strong>Versión 2.8</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
+            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.0)</h2>
+            <p>La <strong>Versión 3.0</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Doble Custodia Documental y Verificación por QR en Drive (v2.8)</h4>
+                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.0)</h4>
                 <svg width="100%" height="155" viewBox="0 0 720 155" style="margin: 0 auto; display: block;">
                     <rect x="20" y="20" width="280" height="55" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
                     <text x="160" y="43" fill="#ef4444" font-size="11" font-weight="bold" text-anchor="middle">🚨 Solicitar Ajustes Técnicos</text>
@@ -1088,7 +1096,7 @@
             <h3>16.1. Solicitud de Ajustes Técnicos (Sin Rúbrica)</h3>
             <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites notariales innecesarios.</p>
 
-            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v2.8)</h3>
+            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.0)</h3>
             <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, ejecutando un proceso transaccional bloqueado contra doble clic en dos etapas:</p>
             <ol>
                 <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el lienzo digital.</li>
@@ -1099,8 +1107,31 @@
         </section>
 
         <!-- CAPÍTULO 17 -->
+        <section class="manual-chapter" id="bep-tidp-oc">
+            <h2>17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio (v3.0)</h2>
+            <p>La Versión 3.0 incorpora el motor de gobernanza contractual <strong>TIDP &amp; KPIs</strong>, accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y configurado desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
+            <ul>
+                <li><strong>Asistente Unificado en 4 Pasos:</strong> Al crear un proyecto, se definen simultáneamente la identificación contractual, los parámetros técnicos del <strong>BEP</strong> (sistema de coordenadas, LOD objetivo, tolerancia de colisiones y rondas de ajuste incluidas), la matriz de entregas esperadas (<strong>TIDP</strong>) y los permisos OTP del equipo.</li>
+                <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_INF_BEP_A1.pdf</code> en <code>03_PUBLISHED</code> y permite editar sus parámetros o hitos en cualquier corte recompilando la versión vigente.</li>
+                <li><strong>Cruce Automático y Tablero KPI:</strong> El CDE compara la raíz ISO (5 campos) de cada hito programado contra los entregables activos en la bitácora, calculando el avance global, cumplimiento a tiempo y alertas de retraso.</li>
+                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC y se recalibran automáticamente las fechas límite del cronograma.</li>
+            </ul>
+        </section>
+
+        <!-- CAPÍTULO 18 -->
+        <section class="manual-chapter" id="federacion-clash-solar">
+            <h2>18. Federación Multi-Modelo, Clash Detection y Estudio Solar</h2>
+            <p>El motor OpenBIM 3D incorpora herramientas avanzadas de coordinación espacial y simulación ambiental sin comprometer la fluidez en el navegador:</p>
+            <ul>
+                <li><strong>🏗️ Federación Multi-Modelo IFC:</strong> Permite sumar modelos adicionales del proyecto (<code>ARQ</code>, <code>EST</code>, <code>MEP</code>) sobre un punto de origen compartido. Cada disciplina cuenta con controles individuales para mostrar/ocultar, aislar, activar <strong>Modo Translúcido (Ghost / X-Ray)</strong> y apagar elementos estructurales dentro del modelo arquitectónico para evitar duplicidades visuales.</li>
+                <li><strong>⚡ Detección de Cruces y Duplicidades (Clash Detection):</strong> Analiza intersecciones espaciales entre disciplinas cargadas diferenciando entre <strong>Choques físicos</strong> (penetración &gt; 12 mm) y <strong>Duplicados</strong> (misma categoría superpuesta &gt; 55 %). Al seleccionar un hallazgo, el visor pone el edificio en modo translúcido, resalta ambas piezas en rojo y naranja y enfoca la cámara directo en el punto de conflicto para capturarlo con <code>📸</code>.</li>
+                <li><strong>☀️ Estudio Solar (Asoleamiento) y Calidad PBR:</strong> Permite calibrar la orientación del Norte / salida del sol (Azimut <code>0°–360°</code>) y recorrer la trayectoria horaria (<code>06:00 AM – 06:00 PM</code>) proyectando sombras suaves en tiempo real, además de alternar entre ambiente <em>Estudio Oscuro</em> y <em>Luz Día</em>.</li>
+            </ul>
+        </section>
+
+        <!-- CAPÍTULO 19 -->
         <section class="manual-chapter" id="propiedad-intelectual">
-            <h2>17. Propiedad Intelectual y Licenciamiento</h2>
+            <h2>19. Propiedad Intelectual y Licenciamiento</h2>
             <p>El Entorno Común de Datos (CDE) es una plataforma tecnológica desarrollada y administrada de forma exclusiva por <strong>InnovArqZ Soluciones Integrales S.A.S.</strong> (&copy; 2026).</p>
             <ul>
                 <li><strong>Titularidad:</strong> La arquitectura funcional, los módulos de automatización de nomenclatura ISO 19650-2, la autenticación OTP, la gestión de la bandeja acoplable y los visores OpenBIM pertenecen a InnovArqZ Soluciones Integrales S.A.S.</li>
