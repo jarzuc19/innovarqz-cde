@@ -184,7 +184,7 @@ function crearMaterialPBRCalibrado(col, categoriaKey, surfaceInfo = null) {
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1
     });
-    mat.userData = { origOpacity: opacity, origTransparent: transparent };
+    mat.userData = { origOpacity: opacity, origTransparent: transparent, surfKey: surfaceInfo ? surfaceInfo.key : "", surfLabel: surfaceInfo ? surfaceInfo.label : "" };
     return mat;
 }
 
@@ -266,7 +266,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     clashHighlightedMeshes.clear();
 
     Object.keys(ifcCategoriesMap).forEach(k => delete ifcCategoriesMap[k]);
-    Object.keys(ifcSurfaceMaterialsMap).forEach(k => delete ifcSurfaceMaterialsMap[k]);
 
     limpiarMedicionIFC();
     cancelarHerramientaActiva();
@@ -1284,49 +1283,7 @@ function cerrarPanelVisibilidadBIM() {
     cerrarHerramientaDeBandeja("ifcVisibilityCard");
 }
 
-function actualizarColorSuperficieIFC(surfKey, newHex) {
-    const entry = ifcSurfaceMaterialsMap[surfKey];
-    if (!entry) return;
-    entry.hex = newHex;
-    entry.materials.forEach(mat => {
-        if (mat && mat.color) {
-            mat.color.set(newHex);
-            mat.needsUpdate = true;
-        }
-    });
-}
-
-function renderizarPaletaSuperficiesIFC() {
-    const matList = document.getElementById("ifcMaterialsPaletteList");
-    if (!matList) return;
-    matList.innerHTML = "";
-
-    const keys = Object.keys(ifcSurfaceMaterialsMap).sort((a, b) => {
-        return ifcSurfaceMaterialsMap[b].materials.length - ifcSurfaceMaterialsMap[a].materials.length;
-    });
-
-    if (keys.length === 0) {
-        matList.innerHTML = `<small style="color:#64748b;">Sin superficies indexadas.</small>`;
-        return;
-    }
-
-    keys.forEach(key => {
-        const entry = ifcSurfaceMaterialsMap[key];
-        const safeKey = key.replace(/'/g, "\'");
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.6); padding:4px 8px; border-radius:4px; font-size:0.7rem; gap:6px;";
-        row.innerHTML = `
-            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;" title="${entry.label}">
-                ${entry.label} <small style="color:#94a3b8;">(${entry.materials.length})</small>
-            </span>
-            <input type="color" value="${entry.hex}" onchange="actualizarColorSuperficieIFC('${safeKey}', this.value)" title="Personalizar tono de esta superficie en pantalla" style="width:24px; height:20px; border:none; background:none; cursor:pointer; padding:0; flex-shrink:0;">
-        `;
-        matList.appendChild(row);
-    });
-}
-
 function renderizarTogglesCategoriasBIM() {
-    renderizarPaletaSuperficiesIFC();
     const container = document.getElementById("ifcCategoryTogglesList");
     if (!container) return;
     container.innerHTML = "";
@@ -2419,6 +2376,24 @@ function resaltarElementoIFC(mesh) {
     });
 }
 
+function cambiarColorSuperficiePorKey(surfKey, newHex) {
+    const entry = ifcSurfaceMaterialsMap[surfKey];
+    if (!entry) return;
+    entry.hex = newHex;
+    entry.materials.forEach(mat => {
+        if (mat && mat.color) {
+            mat.color.set(newHex);
+            mat.needsUpdate = true;
+        }
+    });
+    if (originalMaterial && originalMaterial.userData && originalMaterial.userData.surfKey === surfKey) {
+        originalMaterial.color.set(newHex);
+        originalMaterial.needsUpdate = true;
+    }
+    const hexLabel = document.getElementById(`hexLbl_${surfKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
+    if (hexLabel) hexLabel.innerText = newHex.toUpperCase();
+}
+
 function mostrarPropiedadesElementoIFC(userData) {
     const card = document.getElementById("ifcPropertyCard");
     const title = document.getElementById("ifcPropTitle");
@@ -2450,6 +2425,54 @@ function mostrarPropiedadesElementoIFC(userData) {
         } catch (e) {
             console.warn("Propiedad no consultable directamente:", e);
         }
+    }
+
+    // Recopilar todos los colores/superficies que componen este elemento (uno o más sub-componentes)
+    const subMallasElemento = ifcMeshesList.filter(
+        m => m.userData.modelID === userData.modelID && m.userData.expressID === userData.expressID
+    );
+    const superficiesDelElemento = new Map();
+    subMallasElemento.forEach(m => {
+        const mat = (m === highlightedMesh && originalMaterial) ? originalMaterial : m.material;
+        if (!mat || !mat.color) return;
+        const sKey = mat.userData?.surfKey || ("#" + mat.color.getHexString());
+        if (!superficiesDelElemento.has(sKey)) {
+            const hexVal = "#" + mat.color.getHexString();
+            const r = Math.round(mat.color.r * 255);
+            const g = Math.round(mat.color.g * 255);
+            const b = Math.round(mat.color.b * 255);
+            const opPct = Math.round((mat.opacity ?? 1) * 100);
+            superficiesDelElemento.set(sKey, {
+                surfKey: sKey,
+                hex: hexVal,
+                rgbText: `RGB(${r}, ${g}, ${b})${opPct < 100 ? ` · ${opPct}% opaco` : ''}`,
+                label: mat.userData?.surfLabel || (opPct < 100 ? "Vidrio / Translúcido" : "Acabado sólido"),
+                count: 1
+            });
+        } else {
+            superficiesDelElemento.get(sKey).count++;
+        }
+    });
+
+    if (superficiesDelElemento.size > 0) {
+        html += `<div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #334155;">
+            <strong style="color:#fbbf24; font-size:0.7rem;">🎨 Colores / Acabados del Elemento (${superficiesDelElemento.size}):</strong>
+            <div style="display:flex; flex-direction:column; gap:5px; margin-top:5px;">`;
+
+        superficiesDelElemento.forEach(item => {
+            const safeKey = item.surfKey.replace(/'/g, "\'");
+            const domSafeId = item.surfKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+            html += `
+                <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(30,41,59,0.75); border:1px solid #334155; border-radius:4px; padding:4px 7px; gap:6px;">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:0.7rem; color:#f8fafc; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${item.label}">${item.label}</div>
+                        <small id="hexLbl_${domSafeId}" style="font-size:0.65rem; color:#94a3b8;">${item.rgbText}</small>
+                    </div>
+                    <input type="color" value="${item.hex}" onchange="cambiarColorSuperficiePorKey('${safeKey}', this.value)" title="Ajustar color de este acabado" style="width:26px; height:22px; border:none; background:none; cursor:pointer; padding:0; flex-shrink:0;">
+                </div>
+            `;
+        });
+        html += `</div></div>`;
     }
 
     content.innerHTML = html;
