@@ -696,11 +696,11 @@
                                 </div>
                             </div>
                             <div class="tray-card-body">
-                                <div style="display:flex; gap:4px; margin-bottom:8px;">
-                                    <select id="ifcFederateSelect" style="flex:1; font-size:0.7rem; padding:4px; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:4px;">
-                                        <option value="">-- Añadir modelo .ifc del proyecto --</option>
+                                <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:8px;">
+                                    <select id="ifcFederateSelect" style="width:100%; min-width:0; max-width:100%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; font-size:0.7rem; padding:5px 6px; background:#0f172a; color:#fff; border:1px solid #334155; border-radius:4px;">
+                                        <option value="">-- Seleccionar modelo .ifc del proyecto --</option>
                                     </select>
-                                    <button type="button" onclick="federarModeloSeleccionadoIFC()" style="background:#9333ea; color:#fff; border:none; border-radius:4px; padding:4px 8px; font-size:0.7rem; font-weight:bold; cursor:pointer; flex-shrink:0;">+ Sumar</button>
+                                    <button type="button" onclick="federarModeloSeleccionadoIFC()" style="width:100%; background:#9333ea; color:#fff; border:none; border-radius:4px; padding:5px 8px; font-size:0.72rem; font-weight:bold; cursor:pointer; text-align:center;">+ Sumar Modelo a Escena</button>
                                 </div>
 
                                 <div style="margin-bottom:8px; padding:5px 7px; background:rgba(217,119,6,0.1); border:1px solid rgba(217,119,6,0.35); border-radius:5px;">
@@ -782,8 +782,13 @@
                                         </button>
                                     </div>
                                 </div>
+                                <div style="font-size: 0.68rem; color: #94a3b8; margin-bottom: 4px;">SUPERFICIES / MATERIALES IFC (Color por cara):</div>
+                                <div id="ifcMaterialsPaletteList" style="display: flex; flex-direction: column; gap: 4px; max-height: 130px; overflow-y: auto; margin-bottom: 8px; border-bottom: 1px solid #334155; padding-bottom: 6px;">
+                                    <small style="color: #64748b;">Indexando superficies del modelo...</small>
+                                </div>
+
                                 <div style="font-size: 0.68rem; color: #94a3b8; margin-bottom: 4px;">CATEGORÍAS PRESENTES:</div>
-                                <div id="ifcCategoryTogglesList" style="display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto;">
+                                <div id="ifcCategoryTogglesList" style="display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto;">
                                     <small style="color: #64748b;">Abra un modelo para clasificar categorías...</small>
                                 </div>
                             </div>
