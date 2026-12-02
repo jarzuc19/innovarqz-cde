@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administrador de Usuarios y Permisos v2.8 | CDE InnovArqZ</title>
+    <title>Administrador de Usuarios y Permisos v3.0 | CDE InnovArqZ</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
@@ -282,13 +282,13 @@
         <div class="logo">
             <div>Innov<span>ArqZ</span></div>
             <small style="color: var(--text-muted); border-left: 1px solid var(--border-color); padding-left: 0.75rem;">Admin CDE ISO 19650</small>
-            <span class="version-badge">v2.8</span>
+            <span class="version-badge">v3.0</span>
         </div>
         <div class="header-actions">
             <div class="admin-user-info" id="adminUserInfo">Acceso Restringido • OTP</div>
             <button type="button" id="btnAdminLogout" class="btn-logout" onclick="cerrarSesionAdmin()">🚪 Salir</button>
             <a href="index.html" class="btn-secondary" style="text-decoration: none; padding: 6px 12px;">← Portal CDE</a>
-            <a href="manual.html" target="_blank" class="btn-manual-link" title="Manual de Operación CDE v2.8">?</a>
+            <a href="manual.html" target="_blank" class="btn-manual-link" title="Manual de Operación CDE v3.0">?</a>
         </div>
     </header>
 
@@ -318,7 +318,7 @@
     <!-- PANEL ADMINISTRATIVO (OCULTO HASTA VALIDAR TOKEN DIRECTIVO) -->
     <div id="adminDashboardView" style="display: none;">
         <div class="card">
-            <div class="section-title">👤 Registrar / Actualizar Usuario y Asignar Rol ISO 19650</div>
+            <div class="section-title"><span>👤 Registrar / Actualizar Usuario y Asignar Rol ISO 19650</span><small style="color:var(--accent-sky); font-size:0.76rem;">Sincronizado con el Asistente de Proyecto y Equipo en el Portal CDE v3.0</small></div>
 
             <form id="userForm" onsubmit="registrarUsuario(event)">
                 <div class="form-grid">
@@ -412,7 +412,7 @@
     let listaPermisosCache = [];
 
     // =========================================================================
-    // ANILLO CIRCULAR DE PROGRESO (SVG RADIAL PROGRESS RING v2.8)
+    // ANILLO CIRCULAR DE PROGRESO (SVG RADIAL PROGRESS RING v3.0)
     // =========================================================================
     function mostrarProgresoAdmin(porcentaje, mensaje = "Procesando...") {
         let overlay = document.getElementById("adminProgressOverlay");
@@ -441,7 +441,7 @@
                     <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
                 </div>
                 <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
-                <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ v2.8</small>
+                <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ v3.0</small>
             </div>
         `;
     }
@@ -452,7 +452,7 @@
     }
 
     // =========================================================================
-    // VALIDACIÓN DE ROL DIRECTIVO Y AUTENTICACIÓN OTP (v2.8)
+    // VALIDACIÓN DE ROL DIRECTIVO Y AUTENTICACIÓN OTP (v3.0)
     // =========================================================================
     function esRolDirectivoAutorizado(user) {
         if (!user || !user.cargo) return false;
