@@ -130,15 +130,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-            if (typeof ocultarMenuHerramientasIFC === "function") ocultarMenuHerramientasIFC();
-            if (typeof ocultarMenuContextualIFC === "function") ocultarMenuContextualIFC();
-            if (typeof cancelarHerramientaActiva === "function") cancelarHerramientaActiva();
+            const toolsMenu = document.getElementById("ifcToolsDropdownMenu");
+            const contextMenu = document.getElementById("ifcContextMenu");
+            const guideBar = document.getElementById("ifcContextGuideBar");
+            const walkPad = document.getElementById("walkTouchContainer");
+
+            const menuHerramientasAbierto = toolsMenu && toolsMenu.style.display !== "none" && toolsMenu.offsetParent !== null;
+            const menuContextualAbierto = contextMenu && contextMenu.style.display !== "none" && contextMenu.offsetParent !== null;
+            const herramientaActiva = (guideBar && guideBar.style.display !== "none" && guideBar.offsetParent !== null) ||
+                                      (walkPad && walkPad.style.display !== "none" && walkPad.offsetParent !== null) ||
+                                      (typeof modoCaminarActivo !== "undefined" && modoCaminarActivo) ||
+                                      (typeof herramientaActivaIFC !== "undefined" && herramientaActivaIFC !== null);
+
+            if (menuHerramientasAbierto || menuContextualAbierto || herramientaActiva) {
+                if (typeof ocultarMenuHerramientasIFC === "function") ocultarMenuHerramientasIFC();
+                if (typeof ocultarMenuContextualIFC === "function") ocultarMenuContextualIFC();
+                if (typeof cancelarHerramientaActiva === "function") cancelarHerramientaActiva();
+                e.preventDefault();
+                return;
+            }
+
             cerrarCualquierModalAbierto();
         }
     });
 
     window.addEventListener("popstate", () => {
         cerrarCualquierModalAbierto(false);
+    });
+
+    window.addEventListener("orientationchange", () => {
+        setTimeout(() => {
+            window.dispatchEvent(new Event("resize"));
+        }, 220);
     });
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -3301,4 +3324,3 @@ async function revocarPermisoProyectoActivo(permisoId, nombreUsuario) {
         await cargarTablaEquipoProyectoActivo();
     }
 }
-
