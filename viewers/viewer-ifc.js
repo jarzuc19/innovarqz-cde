@@ -396,8 +396,21 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         }
     });
 
+    const _lastRendererSize = new THREE.Vector2();
+
     function animate() {
         ifcAnimationId = requestAnimationFrame(animate);
+
+        if (container && ifcRenderer && ifcCamera) {
+            const cw = container.clientWidth;
+            const ch = container.clientHeight;
+            ifcRenderer.getSize(_lastRendererSize);
+            if (cw > 0 && ch > 0 && (_lastRendererSize.x !== cw || _lastRendererSize.y !== ch)) {
+                ifcCamera.aspect = cw / ch;
+                ifcCamera.updateProjectionMatrix();
+                ifcRenderer.setSize(cw, ch, false);
+            }
+        }
 
         if (isWalkModeActive && !isPickSlabModeActive) {
             actualizarFisicaCaminar(walkClock.getDelta());
@@ -1034,7 +1047,7 @@ function alternarPanelClashIFC() {
     if (!card) return;
     if (card.style.display === "block") {
         cerrarPanelClashIFC();
-    cerrarPanelSolarIFC();
+        cerrarPanelSolarIFC();
     } else {
         abrirHerramientaEnBandeja("ifcClashCard");
     }
@@ -1892,7 +1905,7 @@ function iniciarModoCaminarEnCoordenadas(x, yLosa, z) {
 
     const touchDpad = document.getElementById("walkTouchContainer");
     const container = document.getElementById("modalIfcContainer");
-    const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 992);
+    const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1366);
 
     if (ifcCamera && ifcControls) {
         const direccionPrevia = new THREE.Vector3();
@@ -2165,7 +2178,7 @@ function desactivarModoMedicion() {
 
     if (wasWalkingBeforeMeasure && isWalkModeActive) {
         if (container) container.style.cursor = "move";
-        const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 992);
+        const esDispositivoTactil = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1366);
         if (esDispositivoTactil && touchDpad) {
             touchDpad.style.display = "flex";
             mostrarGuiaContextual("🚶 <strong>Caminata Activa:</strong> Usa el mando táctil para moverte y arrastra para mirar");
