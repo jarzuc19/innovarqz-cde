@@ -158,11 +158,36 @@ document.addEventListener("DOMContentLoaded", () => {
         cerrarCualquierModalAbierto(false);
     });
 
+    function sincronizarProporcionVisor3D() {
+        const container = document.getElementById("modalIfcContainer");
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w <= 0 || h <= 0) return;
+
+        if (typeof ifcCamera !== "undefined" && ifcCamera && typeof ifcRenderer !== "undefined" && ifcRenderer) {
+            ifcCamera.aspect = w / h;
+            ifcCamera.updateProjectionMatrix();
+            ifcRenderer.setSize(w, h, false);
+        }
+        window.dispatchEvent(new Event("resize"));
+    }
+
     window.addEventListener("orientationchange", () => {
-        setTimeout(() => {
-            window.dispatchEvent(new Event("resize"));
-        }, 220);
+        [100, 280, 550].forEach(delay => setTimeout(sincronizarProporcionVisor3D, delay));
     });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", () => {
+            setTimeout(sincronizarProporcionVisor3D, 80);
+        });
+    }
+
+    const ifcCont = document.getElementById("modalIfcContainer");
+    if (ifcCont && typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => sincronizarProporcionVisor3D());
+        ro.observe(ifcCont);
+    }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
