@@ -2,7 +2,7 @@
  * ============================================================================
  * MÓDULO GENERADOR DE PLAN DE EJECUCIÓN BIM (BEP / TIDP) - ISO 19650-2
  * Archivo: documents/bep-generator.js
- * Versión: 3.0 - InnovArqZ Soluciones Integrales S.A.S.
+ * Versión: 3.0 - InnovArqZ Soluciones Integrales
  * ============================================================================
  */
 
@@ -124,7 +124,7 @@
                 color: colorCopper
             });
 
-            page.drawText("INNOVARQZ SOLUCIONES INTEGRALES S.A.S.", {
+            page.drawText("INNOVARQZ SOLUCIONES INTEGRALES", {
                 x: marginX,
                 y: pageHeight - 28,
                 size: esPortada ? 13 : 10,
@@ -419,7 +419,7 @@
                 thickness: 0.6,
                 color: colorBorder
             });
-            p.drawText("InnovArqZ Soluciones Integrales S.A.S. | Consultoria BIM/CIM | M.P. CPNAA A137812026-1122783013", {
+            p.drawText("InnovArqZ Soluciones Integrales | Consultoria BIM/CIM | M.P. CPNAA A137812026-1122783013", {
                 x: marginX,
                 y: 30,
                 size: 7.2,
