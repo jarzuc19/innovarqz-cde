@@ -2,7 +2,7 @@
  * ============================================================================
  * MOTOR DE CRONOGRAMA TIDP, KPIs EN VIVO Y ÓRDENES DE CAMBIO (OC) - ISO 19650
  * Archivo: modules/tidp-kpi-engine.js
- * Versión: 3.0.1 (Fix scope global de variables CDE) - InnovArqZ S.A.S.
+ * Versión: 3.0.1 (Fix scope global de variables CDE) - InnovArqZ Soluciones Integrales
  * ============================================================================
  */
 
