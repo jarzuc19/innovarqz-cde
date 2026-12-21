@@ -2,7 +2,7 @@
  * ============================================================================
  * MÓDULO GENERADOR DE ÓRDENES DE CAMBIO CONTRACTUALES (OC) - ISO 19650-2
  * Archivo: documents/oc-generator.js
- * Versión: 3.0 - InnovArqZ Soluciones Integrales S.A.S.
+ * Versión: 3.0 - InnovArqZ Soluciones Integrales
  * ============================================================================
  */
 
@@ -129,7 +129,7 @@
             page.drawRectangle({ x: 0, y: pageHeight - headerH, width: pageWidth, height: headerH, color: colorNavy });
             page.drawRectangle({ x: 0, y: pageHeight - headerH - 3, width: pageWidth, height: 3, color: colorCopper });
 
-            page.drawText("INNOVARQZ SOLUCIONES INTEGRALES S.A.S.", {
+            page.drawText("INNOVARQZ SOLUCIONES INTEGRALES", {
                 x: marginX, y: pageHeight - 28, size: esPortada ? 13 : 10, font: fontBold, color: colorWhite
             });
             page.drawText(`ANEXO CONTRACTUAL - ORDEN DE CAMBIO (${limpiarTextoPdf(oc.numero_oc || "OC-01")}) | ISO 19650-2`, {
@@ -362,7 +362,7 @@
                 start: { x: marginX, y: 42 }, end: { x: marginX + contentWidth, y: 42 },
                 thickness: 0.6, color: colorBorder
             });
-            p.drawText("InnovArqZ Soluciones Integrales S.A.S. | Anexo Contractual ISO 19650-2 | Validacion Criptografica SHA-256", {
+            p.drawText("InnovArqZ Soluciones Integrales | Anexo Contractual ISO 19650-2 | Validacion Criptografica SHA-256", {
                 x: marginX, y: 30, size: 7.2, font: fontRegular, color: colorMuted
             });
             p.drawText(`Pagina ${i + 1} de ${totalPages}`, {
