@@ -2999,7 +2999,7 @@ async function prepareAndOpenProjectModal() {
         wizardTeamList.push({
             nombre_completo: currentUser.nombre_completo,
             email: currentUser.email.toLowerCase(),
-            empresa: currentUser.empresa || "InnovArqZ S.A.S.",
+            empresa: currentUser.empresa || "InnovArqZ Soluciones Integrales",
             rol: "SUPER_ADMIN",
             esTitular: true
         });
