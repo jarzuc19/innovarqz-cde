@@ -1,5 +1,5 @@
 // ==============================================================================
-// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v2.8
+// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v3.0
 // ==============================================================================
 
 async function asegurarLibreriaPDFLib() {
@@ -393,7 +393,7 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
     currentPage.drawText("DECLARACIÓN DE CONFORMIDAD Y RECIBO A SATISFACCIÓN", { x: leftMargin, y: yDecl, size: 10.5, font: fonts.fontBold, color: colors.colorCopper });
     
     const yDeclText = yDecl - 16;
-    currentPage.drawText("Por medio del presente documento, el cliente hace constar que INNOVARQZ SOLUCIONES INTEGRALES S.A.S. cumplió a cabalidad con el objeto contractual, alcance, especificaciones técnicas y entregables de información acordados. Se confirma la recepción a entera satisfacción de los modelos BIM, planimetrías y memorias técnicas, autorizándose formalmente el cierre del hito contractual y el resguardo inmutable en el repositorio 03_PUBLISHED.", {
+    currentPage.drawText("Por medio del presente documento, el cliente hace constar que INNOVARQZ SOLUCIONES INTEGRALES (Arq. James Ramiro Zúñiga Caipe) cumplió a cabalidad con el objeto contractual, alcance, especificaciones técnicas y entregables de información acordados. Se confirma la recepción a entera satisfacción de los modelos BIM, planimetrías y memorias técnicas, autorizándose formalmente el cierre del hito contractual y el resguardo inmutable en el repositorio 03_PUBLISHED.", {
         x: leftMargin, y: yDeclText, size: 9.5, font: fonts.fontRegular, color: colors.colorDark, maxWidth: printableWidth, lineHeight: 14
     });
 
@@ -540,8 +540,8 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
     const infoTextX = qrPosX + qrSize + 14;
     currentPage.drawText("CERTIFICACIÓN INSTITUCIONAL", { x: infoTextX, y: ySignTop - 6, size: 8.5, font: fonts.fontBold, color: colors.colorCopper });
     currentPage.drawText("ARQ. JAMES RAMIRO ZUÑIGA CAIPE", { x: infoTextX, y: ySignTop - 20, size: 9, font: fonts.fontBold, color: colors.colorDark });
-    currentPage.drawText("Representante Legal", { x: infoTextX, y: ySignTop - 32, size: 8, font: fonts.fontRegular, color: colors.colorSlate });
-    currentPage.drawText("INNOVARQZ SOLUCIONES INTEGRALES S.A.S.", { x: infoTextX, y: ySignTop - 44, size: 7.5, font: fonts.fontBold, color: colors.colorDark });
+    currentPage.drawText("Director Técnico / Propietario", { x: infoTextX, y: ySignTop - 32, size: 8, font: fonts.fontRegular, color: colors.colorSlate });
+    currentPage.drawText("INNOVARQZ SOLUCIONES INTEGRALES", { x: infoTextX, y: ySignTop - 44, size: 7.5, font: fonts.fontBold, color: colors.colorDark });
     currentPage.drawText("M.P CPNAA No: A137812026-1122783013", { x: infoTextX, y: ySignTop - 56, size: 7.5, font: fonts.fontRegular, color: colors.colorSlate });
     currentPage.drawText("Hash SHA-256 (Checksum):", { x: infoTextX, y: ySignTop - 70, size: 7, font: fonts.fontBold, color: colors.colorDark });
     currentPage.drawText(`${hashSHA256.substring(0, 28)}...`, { x: infoTextX, y: ySignTop - 81, size: 7, font: fonts.fontRegular, color: colors.colorCopper });
@@ -583,7 +583,7 @@ async function compilarInformePDFCapturas(asunto, detalle, capturasArray) {
     const page = pdfDoc.addPage([612, 792]);
     const { width, height } = page.getSize();
 
-    page.drawText("InnovArqZ SOLUCIONES INTEGRALES S.A.S.", { x: 50, y: height - 50, size: 14, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+    page.drawText("InnovArqZ SOLUCIONES INTEGRALES", { x: 50, y: height - 50, size: 14, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
     page.drawText("INFORME DE OBSERVACIONES Y EVIDENCIAS BIM 3D (ISO 19650)", { x: 50, y: height - 68, size: 9, font: fontBold, color: rgb(0.85, 0.47, 0.02) });
 
     page.drawLine({ start: { x: 50, y: height - 76 }, end: { x: width - 50, y: height - 76 }, thickness: 1.5, color: rgb(0.85, 0.47, 0.02) });
