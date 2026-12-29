@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manual de Operación CDE v3.0 | InnovArqZ Soluciones Integrales</title>
+    <title>Manual de Operación CDE v3.1 | InnovArqZ Soluciones Integrales</title>
     <style>
         :root {
             --bg-main: #0b1120;
@@ -434,15 +434,15 @@
             <div class="sidebar-brand">Innov<span>ArqZ</span></div>
             <button class="btn-close-sidebar" onclick="toggleSidebar()">✕</button>
         </div>
-        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.0 (2026)</div>
+        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.1 (2026)</div>
 
         <div class="search-box">
-            <input type="text" id="manualSearch" placeholder="Buscar token, categoría, herramienta..." onkeyup="filterManual()">
+            <input type="text" id="manualSearch" placeholder="Buscar token, cde-admin, lote, categoría..." onkeyup="filterManual()">
         </div>
 
         <ul class="nav-sections" id="sidebarLinks">
-            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.0</a></li>
-            <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro por Token OTP (6 Dígitos)</a></li>
+            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.1</a></li>
+            <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro OTP y cde-admin</a></li>
             <li><a href="#roles" onclick="closeSidebarOnMobile()">3. Matriz de Roles, Contadores y Búsqueda</a></li>
             <li><a href="#cde-cycle" onclick="closeSidebarOnMobile()">4. Ciclo de Información ISO 19650</a></li>
             <li><a href="#nomenclatura" onclick="closeSidebarOnMobile()">5. Codificación Oficial (6 Campos)</a></li>
@@ -455,7 +455,7 @@
             <li><a href="#medicion-universal" onclick="closeSidebarOnMobile()">12. Medición Universal 3D</a></li>
             <li><a href="#corte-caminar" onclick="closeSidebarOnMobile()">13. Caja de Sección y Modo Peatonal</a></li>
             <li><a href="#capturas" onclick="closeSidebarOnMobile()">14. Capturas e Informes Técnicos PDF</a></li>
-            <li><a href="#retiro-archived" onclick="closeSidebarOnMobile()">15. Retiro a Histórico (04_ARCHIVED)</a></li>
+            <li><a href="#retiro-archived" onclick="closeSidebarOnMobile()">15. Retiro a Histórico (Individual y Lote)</a></li>
             <li><a href="#actas" onclick="closeSidebarOnMobile()">16. Actas, Firma Digital y Bitácora QR</a></li>
             <li><a href="#bep-tidp-oc" onclick="closeSidebarOnMobile()">17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio</a></li>
             <li><a href="#federacion-clash-solar" onclick="closeSidebarOnMobile()">18. Federación Multi-Modelo, Clash y Estudio Solar</a></li>
@@ -466,36 +466,36 @@
     <main class="manual-content">
         <header class="manual-header">
             <h1>Manual de Operación del Entorno Común de Datos (CDE)</h1>
-            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.0)</p>
+            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.1)</p>
         </header>
 
         <!-- CAPÍTULO 1 -->
         <section class="manual-chapter" id="intro">
-            <h2>1. Introducción y Arquitectura v3.0</h2>
+            <h2>1. Introducción y Arquitectura v3.1</h2>
             <p>El Entorno Común de Datos (CDE) de <strong>InnovArqZ Soluciones Integrales</strong> centraliza la gestión, revisión, auditoría y entrega de documentación técnica multidisciplinar en proyectos de consultoría BIM/CIM, arquitectura e ingeniería civil.</p>
             <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, garantizando el cumplimiento estricto del estándar internacional <strong>ISO 19650-2</strong>.</p>
             <div class="card-tip">
-                <strong>Novedades Clave Versión 3.0:</strong>
+                <strong>Novedades Clave Versión 3.1:</strong>
                 <ul style="margin-top:6px; margin-bottom:0;">
-                    <li><strong>Gobernanza Contractual BEP, TIDP y KPIs:</strong> Asistente unificado de creación de proyectos con generación automática del Plan de Ejecución BIM (BEP) en PDF, matriz de hitos esperados (TIDP), semáforos de cumplimiento e indicadores KPI en tiempo real.</li>
-                    <li><strong>Control de Alcance y Órdenes de Cambio (OC):</strong> Escalamiento directo de observaciones técnicas a Órdenes de Cambio con congelamiento preventivo de hitos, firma digital del cliente y recalibración automática del cronograma.</li>
-                    <li><strong>Visor 3D Federado, PBR y Estudio Solar:</strong> Carga aditiva multi-modelo (<code>ARQ + EST + MEP</code>), modo translúcido por disciplina, filtro de duplicidades estructurales en arquitectura, detección espacial de cruces (<em>Clash Detection</em>) y simulación solar paramétrica (azimut y hora del día).</li>
-                    <li><strong>Seguridad OTP y Doble Respaldo Documental:</strong> Acceso por token dinámico de 6 dígitos, indicadores circulares de progreso (<code>0%–100%</code>) y Actas de Satisfacción vinculadas por QR al Certificado de Bitácora en Drive.</li>
+                    <li><strong>Autovalidación OTP en Tiempo Real:</strong> Al digitar o pegar el 6.º número del token de acceso (tanto en el Portal CDE como en <code>cde-admin</code>), el sistema valida e ingresa automáticamente sin requerir clic adicional.</li>
+                    <li><strong>Blindaje del Panel Administrativo (<code>cde-admin</code>):</strong> El servidor verifica el origen de la solicitud y bloquea el envío de tokens OTP a cualquier usuario que no tenga cargo directivo (<code>SUPER_ADMIN</code>, <code>BIM Manager</code> o <code>Director General</code>), respetando además su <code>cargo</code> global al asignar proyectos.</li>
+                    <li><strong>Archivado Múltiple Manual por Lote:</strong> Función exclusiva para <code>BIM Manager</code>, <code>Director General</code> y <code>SUPER_ADMIN</code> que permite seleccionar y retirar múltiples entregables hacia <code>04_ARCHIVED</code> desde <code>01_WIP</code>, <code>02_SHARED</code> y <code>03_PUBLISHED</code> con un único motivo técnico y registro consolidado.</li>
+                    <li><strong>Gobernanza Contractual BEP, TIDP y Visor 3D Federado:</strong> Mantiene intactos el asistente de proyectos en 4 pasos, hitos TIDP/KPI, Órdenes de Cambio con firma digital, federación multi-modelo IFC, Clash Detection y Estudio Solar PBR.</li>
                 </ul>
             </div>
         </section>
 
         <!-- CAPÍTULO 2 -->
         <section class="manual-chapter" id="seguridad-otp">
-            <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y Gestión de Sesión</h2>
-            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.0 elimina las contraseñas fijas y adopta un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> enviado directamente al correo autorizado del usuario.</p>
+            <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y cde-admin</h2>
+            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.1 utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.0)</h4>
+                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.1)</h4>
                 <svg width="100%" height="105" viewBox="0 0 740 105" style="margin: 0 auto; display: block;">
                     <rect x="10" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
                     <text x="90" y="47" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">1. Correo Registrado</text>
-                    <text x="90" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Validación en tabla usuarios</text>
+                    <text x="90" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Validación CDE / Admin</text>
 
                     <path d="M 175 52 L 200 52" stroke="#64748b" stroke-width="2"/>
                     <polygon points="200,48 205,52 200,56" fill="#64748b"/>
@@ -508,8 +508,8 @@
                     <polygon points="400,48 405,52 400,56" fill="#64748b"/>
 
                     <rect x="405" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
-                    <text x="485" y="47" fill="#10b981" font-size="11" font-weight="bold" text-anchor="middle">3. Quema del Token</text>
-                    <text x="485" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Invalidación inmediata al usar</text>
+                    <text x="485" y="47" fill="#10b981" font-size="11" font-weight="bold" text-anchor="middle">3. Autovalidación</text>
+                    <text x="485" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Disparo al 6.º dígito / Quema</text>
 
                     <path d="M 570 52 L 595 52" stroke="#64748b" stroke-width="2"/>
                     <polygon points="595,48 600,52 595,56" fill="#64748b"/>
@@ -523,9 +523,34 @@
             <ol>
                 <li><strong>Solicitud del Código:</strong> Ingresa tu correo electrónico autorizado y presiona <strong>"📩 Enviar Token de Acceso (6 dígitos)"</strong>. El servidor verifica que tu cuenta esté activa en el directorio del CDE.</li>
                 <li><strong>Recepción y Vigencia:</strong> Recibirás un correo institucional con un código numérico aleatorio de 6 dígitos válido por <strong>10 minutos</strong>.</li>
-                <li><strong>Validación de Un Solo Uso:</strong> Al digitar el token y presionar <strong>"🔓 Verificar e Ingresar"</strong>, el servidor valida el código y lo destruye de inmediato en caché, impidiendo cualquier reutilización posterior.</li>
+                <li><strong>Autovalidación de Un Solo Uso:</strong> Al digitar o pegar los <strong>6 dígitos completos</strong>, el campo se bloquea brevemente y ejecuta automáticamente la verificación (el botón <strong>"🔓 Verificar e Ingresar"</strong> sigue visible como respaldo). Una vez validado, el código se destruye de inmediato en caché.</li>
                 <li><strong>Cierre Seguro de Sesión:</strong> La sesión permanece activa únicamente mientras la pestaña del navegador esté abierta (<code>sessionStorage</code>). Al terminar tu jornada o usar equipos compartidos, presiona el botón <strong>"🚪 Salir"</strong> en la barra superior derecha para limpiar las credenciales locales.</li>
             </ol>
+
+            <h3>2.1. Alcance Diferenciado: Portal CDE vs. Panel Administrativo (<code>cde-admin</code>)</h3>
+            <div class="table-responsive">
+                <table class="manual-table">
+                    <thead>
+                        <tr>
+                            <th>Portal</th>
+                            <th>Quién puede recibir token OTP</th>
+                            <th>Validación de Seguridad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Portal CDE Principal</strong> (<code>index.html</code>)</td>
+                            <td>Todos los usuarios activos registrados (Modeladores, Revisores, Clientes y Administradores).</td>
+                            <td>Verifica correo registrado y cuenta activa en Supabase / Apps Script.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Panel Administrativo</strong> (<code>cde-admin.html</code>)</td>
+                            <td>Exclusivamente <code>SUPER_ADMIN</code>, <code>BIM Manager</code> y <code>Director General</code>.</td>
+                            <td>Doble filtro en cliente y servidor (<code>origen: "ADMIN"</code>): bloquea de inmediato el envío del token a cualquier otro rol.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <!-- CAPÍTULO 3 -->
@@ -546,7 +571,7 @@
                         <tr>
                             <td><span class="badge-role badge-super">SuperAdmin / BIM Manager</span></td>
                             <td><code>01_WIP</code>, <code>02_SHARED</code>, <code>03_PUBLISHED</code>, <code>04_ARCHIVED</code></td>
-                            <td>Control total de proyectos, auditoría de no conformidades, asignación de permisos, publicación directa, exportación de bitácoras y retiro preventivo de entregables.</td>
+                            <td>Control total de proyectos, auditoría de no conformidades, asignación de permisos, publicación directa, exportación de bitácoras y retiro individual o por lote de entregables.</td>
                         </tr>
                         <tr>
                             <td><span class="badge-role badge-modelador">Modelador BIM</span></td>
@@ -556,7 +581,7 @@
                         <tr>
                             <td><span class="badge-role badge-revisor">Revisor / Coordinador</span></td>
                             <td><code>02_SHARED</code> (Revisión) + <code>03_PUBLISHED</code> (Publicación)</td>
-                            <td>Cruce multidisciplinar, detección de interferencias, emisión de instrucciones técnicas, publicación formal a PUBLISHED y retiro a ARCHIVED.</td>
+                            <td>Cruce multidisciplinar, detección de interferencias, emisión de instrucciones técnicas, publicación formal a PUBLISHED y retiro individual a ARCHIVED.</td>
                         </tr>
                         <tr>
                             <td><span class="badge-role badge-cliente">Cliente / Supervisión</span></td>
@@ -565,6 +590,10 @@
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div class="card-tip">
+                <strong>Protección del <code>cargo</code> Global en <code>cde-admin</code>:</strong> Cuando un usuario ya existe en el directorio, asignarle o actualizarle un rol en un proyecto puntual (por ejemplo, <code>CLIENTE</code> o <code>MODELADOR</code>) <strong>no sobrescribe su <code>cargo</code> global</strong>. De este modo, un <code>Director General</code> o <code>BIM Manager</code> puede probar o participar con distintos roles por proyecto sin perder sus privilegios administrativos.
             </div>
 
             <h3>3.1. Contadores por Contenedor, Orden Cronológico y Buscador Instantáneo</h3>
@@ -1039,8 +1068,8 @@
 
         <!-- CAPÍTULO 15 -->
         <section class="manual-chapter" id="retiro-archived">
-            <h2>15. Retiro a Histórico (04_ARCHIVED)</h2>
-            <p>Cuando un entregable queda obsoleto o pierde vigencia técnica, los roles de coordinación pueden retirarlo de las listas activas:</p>
+            <h2>15. Retiro a Histórico (04_ARCHIVED — Individual y Lote)</h2>
+            <p>Cuando uno o varios entregables quedan obsoletos o pierden vigencia técnica, pueden retirarse de las listas activas mediante retiro individual o por lote:</p>
 
             <div class="table-responsive">
                 <table class="manual-table">
@@ -1053,26 +1082,31 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>📦 Archivar Entregable</strong></td>
+                            <td><strong>📦 Archivar Entregable (Individual)</strong></td>
                             <td>Revisor, BIM Manager, SuperAdmin y Director General</td>
-                            <td>Solicita un motivo técnico obligatorio, traslada físicamente el archivo a <code>04_ARCHIVED</code> en Google Drive, le añade el sufijo <code>_RETIRED_[Timestamp]</code> y actualiza la bitácora en Supabase.</td>
+                            <td>Solicita un motivo técnico obligatorio, traslada el archivo a <code>04_ARCHIVED</code> en Google Drive con sufijo <code>_RETIRED_[Timestamp]</code> y actualiza la bitácora en Supabase.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>📦 Archivar Lote (Selección Múltiple)</strong></td>
+                            <td>Exclusivo: BIM Manager, Director General y SuperAdmin</td>
+                            <td>Disponible en <code>01_WIP</code>, <code>02_SHARED</code> y <code>03_PUBLISHED</code> mediante casillas de selección. Solicita un único motivo técnico obligatorio, traslada todo el paquete a <code>04_ARCHIVED</code> y genera un solo registro consolidado y correo resumen.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
             <div class="card-alert">
-                <strong>Control ISO 19650:</strong> Un archivo archivado desaparece de inmediato de <code>SHARED</code> y <code>PUBLISHED</code>, impidiendo que el cliente o el constructor consulten documentos obsoletos. Su registro permanece registrado de forma inalterable en la bitácora.
+                <strong>Control ISO 19650:</strong> Un archivo archivado desaparece de inmediato de las listas activas (<code>WIP</code>, <code>SHARED</code> y <code>PUBLISHED</code>), impidiendo que el cliente o el constructor consulten documentos obsoletos. Su registro permanece trazable de forma inalterable en la bitácora.
             </div>
         </section>
 
         <!-- CAPÍTULO 16 -->
         <section class="manual-chapter" id="actas">
-            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.0)</h2>
-            <p>La <strong>Versión 3.0</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
+            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.1)</h2>
+            <p>La <strong>Versión 3.1</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.0)</h4>
+                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.1)</h4>
                 <svg width="100%" height="155" viewBox="0 0 720 155" style="margin: 0 auto; display: block;">
                     <rect x="20" y="20" width="280" height="55" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
                     <text x="160" y="43" fill="#ef4444" font-size="11" font-weight="bold" text-anchor="middle">🚨 Solicitar Ajustes Técnicos</text>
@@ -1096,7 +1130,7 @@
             <h3>16.1. Solicitud de Ajustes Técnicos (Sin Rúbrica)</h3>
             <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites notariales innecesarios.</p>
 
-            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.0)</h3>
+            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.1)</h3>
             <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, ejecutando un proceso transaccional bloqueado contra doble clic en dos etapas:</p>
             <ol>
                 <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el lienzo digital.</li>
@@ -1108,8 +1142,8 @@
 
         <!-- CAPÍTULO 17 -->
         <section class="manual-chapter" id="bep-tidp-oc">
-            <h2>17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio (v3.0)</h2>
-            <p>La Versión 3.0 incorpora el motor de gobernanza contractual <strong>TIDP &amp; KPIs</strong>, accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y configurado desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
+            <h2>17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio</h2>
+            <p>El motor de gobernanza contractual <strong>TIDP &amp; KPIs</strong> es accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y se configura desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
             <ul>
                 <li><strong>Asistente Unificado en 4 Pasos:</strong> Al crear un proyecto, se definen simultáneamente la identificación contractual, los parámetros técnicos del <strong>BEP</strong> (sistema de coordenadas, LOD objetivo, tolerancia de colisiones y rondas de ajuste incluidas), la matriz de entregas esperadas (<strong>TIDP</strong>) y los permisos OTP del equipo.</li>
                 <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_INF_BEP_A1.pdf</code> en <code>03_PUBLISHED</code> y permite editar sus parámetros o hitos en cualquier corte recompilando la versión vigente.</li>
