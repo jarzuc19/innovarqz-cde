@@ -1,5 +1,5 @@
 // ==============================================================================
-// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.0 MODULAR)
+// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.1 MODULAR)
 // ==============================================================================
 const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
 const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
@@ -15,6 +15,7 @@ let activeProjectCode = null;
 let activeTab = "01_WIP";
 let activeSubfolder = "TODAS";
 let pendingOtpEmail = null;
+let isValidatingOtp = false;
 
 // MAPA DE SUBCARPETAS ISO 19650 POR ESTADO
 const SUBCARPETAS_MAP = {
@@ -37,7 +38,7 @@ const REGLAS_TIPO_EXTENSION = {
     "CON": ["pdf"]
 };
 
-// SELECCIÓN MÚLTIPLE PARA PROMOCIÓN POR LOTE
+// SELECCIÓN MÚLTIPLE PARA PROMOCIÓN Y ARCHIVADO POR LOTE
 const selectedFilesForBatch = new Map();
 
 // BANDEJA DE PRECARGA / COLA DE ENTREGA POR LOTE
@@ -53,7 +54,7 @@ let isDrawingSignature = false;
 let hasDrawnSignature = false;
 
 // ==============================================================================
-// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v2.8)
+// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v3.1)
 // ==============================================================================
 function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
     let overlay = document.getElementById("globalProgressOverlay");
@@ -82,7 +83,7 @@ function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
                 <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
             </div>
             <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
-            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650</small>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650 v3.1</small>
         </div>
     `;
 }
@@ -101,6 +102,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const verifyOtpForm = document.getElementById("verifyOtpForm");
     if (verifyOtpForm) verifyOtpForm.addEventListener("submit", handleValidarTokenOTP);
+
+    // Autovalidación OTP al digitar o pegar el 6.º número (v3.1)
+    const otpCodeInput = document.getElementById("otpCodeInput");
+    if (otpCodeInput) {
+        otpCodeInput.addEventListener("input", () => {
+            const soloDigitos = otpCodeInput.value.replace(/\D/g, "").slice(0, 6);
+            if (otpCodeInput.value !== soloDigitos) otpCodeInput.value = soloDigitos;
+            if (soloDigitos.length === 6 && !isValidatingOtp && pendingOtpEmail) {
+                handleValidarTokenOTP();
+            }
+        });
+        otpCodeInput.addEventListener("paste", (e) => {
+            const pegado = (e.clipboardData || window.clipboardData).getData("text") || "";
+            const soloDigitos = pegado.replace(/\D/g, "").slice(0, 6);
+            if (soloDigitos.length === 6 && !isValidatingOtp && pendingOtpEmail) {
+                e.preventDefault();
+                otpCodeInput.value = soloDigitos;
+                handleValidarTokenOTP();
+            }
+        });
+    }
 
     const projectSelect = document.getElementById("projectSelect");
     if (projectSelect) projectSelect.addEventListener("change", handleProjectChange);
@@ -243,7 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==============================================================================
-// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v2.8)
+// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v3.1)
 // ==============================================================================
 async function handleSolicitarTokenOTP(e) {
     e.preventDefault();
@@ -298,7 +320,9 @@ async function handleSolicitarTokenOTP(e) {
 }
 
 async function handleValidarTokenOTP(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    if (isValidatingOtp) return;
+
     const otpInput = document.getElementById("otpCodeInput");
     const btnVerify = document.getElementById("btnVerifyOtp");
     if (!otpInput || !pendingOtpEmail) return;
@@ -310,6 +334,8 @@ async function handleValidarTokenOTP(e) {
         return;
     }
 
+    isValidatingOtp = true;
+    otpInput.disabled = true;
     if (btnVerify) {
         btnVerify.disabled = true;
         btnVerify.innerText = "Validando token...";
@@ -333,11 +359,15 @@ async function handleValidarTokenOTP(e) {
         } else {
             alert("⛔ " + (data.message || "Token inválido o expirado."));
             otpInput.value = "";
+            otpInput.disabled = false;
             otpInput.focus();
         }
     } catch (err) {
         alert("Error al verificar token: " + err.message);
+        otpInput.disabled = false;
     } finally {
+        isValidatingOtp = false;
+        otpInput.disabled = false;
         if (btnVerify) {
             btnVerify.disabled = false;
             btnVerify.innerText = "🔓 Verificar e Ingresar";
@@ -347,6 +377,12 @@ async function handleValidarTokenOTP(e) {
 
 function volverASolicitarCorreo() {
     pendingOtpEmail = null;
+    isValidatingOtp = false;
+    const otpInput = document.getElementById("otpCodeInput");
+    if (otpInput) {
+        otpInput.value = "";
+        otpInput.disabled = false;
+    }
     document.getElementById("verifyOtpForm").style.display = "none";
     document.getElementById("requestOtpForm").style.display = "flex";
     document.getElementById("emailInput")?.focus();
@@ -2122,27 +2158,103 @@ function actualizarBarraAccionesPorLote() {
 
     if (!bar) return;
 
+    const esAdminOEstado = currentUser && (
+        currentUser.cargo.includes("SUPER_ADMIN") ||
+        currentUser.cargo.includes("BIM Manager") ||
+        currentUser.cargo.includes("Director General")
+    );
+
     const count = selectedFilesForBatch.size;
-    if (count === 0 || activeTab === "03_PUBLISHED" || activeTab === "04_ARCHIVED") {
+    if (count === 0 || activeTab === "04_ARCHIVED" || (activeTab === "03_PUBLISHED" && !esAdminOEstado)) {
         bar.style.display = "none";
         return;
     }
 
+    const puedePromover = (activeTab === "01_WIP" || activeTab === "02_SHARED");
     const estadoDestino = (activeTab === "01_WIP") ? "02_SHARED" : "03_PUBLISHED";
     const etiquetaBtn = (activeTab === "01_WIP") ? "Promover a SHARED" : "Publicar a Cliente";
+
+    const btnPromoverHtml = puedePromover
+        ? `<button type="button" class="btn-primary" style="font-size:0.75rem; padding:4px 12px; background:${(estadoDestino==='03_PUBLISHED')?'#10b981':'var(--accent-copper, #d97706)'};" onclick="ejecutarPromocionPorLote('${activeTab}', '${estadoDestino}')">🚀 ${etiquetaBtn} (${count})</button>`
+        : "";
+
+    const btnArchivarLoteHtml = esAdminOEstado
+        ? `<button type="button" class="btn-secondary" style="font-size:0.75rem; padding:4px 12px; background:#334155; color:#fca5a5; border-color:#ef4444;" onclick="ejecutarArchivadoPorLote()">📦 Archivar lote (${count})</button>`
+        : "";
 
     bar.style.display = "flex";
     bar.innerHTML = `
         <div style="font-size:0.78rem; color:#f8fafc;">
-            📦 <strong>${count}</strong> entregable(s) seleccionado(s) para promoción.
+            📦 <strong>${count}</strong> entregable(s) seleccionado(s).
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn-secondary" style="font-size:0.72rem; padding:4px 8px;" onclick="cancelarSeleccionLote()">Desmarcar</button>
-            <button type="button" class="btn-primary" style="font-size:0.75rem; padding:4px 12px; background:${(estadoDestino==='03_PUBLISHED')?'#10b981':'var(--accent-copper, #d97706)'};" onclick="ejecutarPromocionPorLote('${activeTab}', '${estadoDestino}')">
-                🚀 ${etiquetaBtn} (${count})
-            </button>
+            ${btnArchivarLoteHtml}
+            ${btnPromoverHtml}
         </div>
     `;
+}
+
+async function ejecutarArchivadoPorLote() {
+    if (selectedFilesForBatch.size === 0) return;
+
+    const esAdmin = currentUser && (
+        currentUser.cargo.includes("SUPER_ADMIN") ||
+        currentUser.cargo.includes("BIM Manager") ||
+        currentUser.cargo.includes("Director General")
+    );
+    if (!esAdmin) {
+        alert("⛔ Acción exclusiva para BIM Manager, Director General o SUPER_ADMIN.");
+        return;
+    }
+
+    const listaArchivos = Array.from(selectedFilesForBatch.values()).map(item => ({
+        nombre_archivo: item.nombre_archivo,
+        estado_origen: item.estado_origen
+    }));
+
+    const motivo = prompt(`¿Confirma retirar y archivar ${listaArchivos.length} entregable(s) hacia 04_ARCHIVED?\n\nEscriba el motivo técnico del retiro (obligatorio):`);
+    if (!motivo || motivo.trim() === "") {
+        alert("⚠️ Es obligatorio indicar un motivo técnico para archivar el lote.");
+        return;
+    }
+
+    mostrarProgresoCircular(40, `Archivando lote de ${listaArchivos.length} entregable(s) hacia 04_ARCHIVED...`);
+
+    const payload = {
+        accion: "ARCHIVAR_LOTE",
+        proyecto_id: activeProjectId,
+        codigo_proyecto: activeProjectCode,
+        motivo: motivo.trim(),
+        usuario_nombre: currentUser.nombre_completo,
+        archivos: listaArchivos
+    };
+
+    try {
+        const res = await fetch(WEBHOOK_APPS_SCRIPT, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+        });
+        const responseData = await res.json();
+        mostrarProgresoCircular(100, "Lote archivado en 04_ARCHIVED");
+        setTimeout(ocultarProgresoCircular, 250);
+
+        if (responseData.status === "success") {
+            alert(`✅ ¡Lote de ${responseData.total_archivados || listaArchivos.length} entregable(s) retirado y archivado exitosamente!`);
+            selectedFilesForBatch.clear();
+            const chkAll = document.getElementById("selectAllCheckbox");
+            if (chkAll) chkAll.checked = false;
+            actualizarBarraAccionesPorLote();
+            loadFiles();
+            cargarTimelineActividad();
+        } else {
+            alert("⚠️ " + (responseData.message || "No se pudo archivar el lote."));
+        }
+    } catch (err) {
+        ocultarProgresoCircular();
+        alert("Error de comunicación: " + err.message);
+    }
 }
 
 function cancelarSeleccionLote() {
@@ -2285,7 +2397,7 @@ async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
 }
 
 // ==============================================================================
-// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v2.8)
+// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v3.1)
 // ==============================================================================
 function actualizarContadoresPestanas(files) {
     const sets = {
@@ -2448,7 +2560,16 @@ async function loadFiles() {
         return;
     }
 
-    const permiteLote = currentUser && currentUser.cargo !== "CLIENTE" && (activeTab === "01_WIP" || activeTab === "02_SHARED");
+    const esAdminLote = currentUser && (
+        currentUser.cargo.includes("SUPER_ADMIN") ||
+        currentUser.cargo.includes("BIM Manager") ||
+        currentUser.cargo.includes("Director General")
+    );
+    const permiteLote = currentUser && currentUser.cargo !== "CLIENTE" && (
+        activeTab === "01_WIP" ||
+        activeTab === "02_SHARED" ||
+        (activeTab === "03_PUBLISHED" && esAdminLote)
+    );
     const estadoDestinoDefault = (activeTab === "01_WIP") ? "02_SHARED" : "03_PUBLISHED";
 
     const puedeArchivar = currentUser && (
@@ -2554,7 +2675,7 @@ async function loadFiles() {
 }
 
 // ==============================================================================
-// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.0)
+// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.1)
 // ==============================================================================
 let wizardCurrentStep = 1;
 let wizardTidpRows = [];
@@ -3118,7 +3239,7 @@ async function handleCreateProject(e) {
             unidades_modelado: document.getElementById("bepUnidades")?.value.trim() || "Metros (m) — Precisión 0.001",
             lod_objetivo: document.getElementById("bepLod")?.value.trim() || "LOD 300 / LOD 350",
             tolerancia_clash: document.getElementById("bepClash")?.value.trim() || "10 mm críticas / 25 mm menores",
-            software_autorizado: document.getElementById("bepSoftware")?.value.trim() || "Revit, AutoCAD, IFC 2x3 / IFC 4",
+            software_autorizado: document.getElementById("bepSoftware")?.value.trim() || "Revit, AutoCAD, Civil 3D, IFC 2x3 / IFC 4",
             niveles_oficiales: nivelesArray,
             alcance_general: document.getElementById("bepAlcance")?.value.trim() || "",
             rondas_ajuste_max: parseInt(document.getElementById("bepRondasMax")?.value || "2", 10) || 2
@@ -3239,7 +3360,7 @@ function closeProjectModal(triggerHistory = true) {
 }
 
 // ==============================================================================
-// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.0)
+// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.1)
 // ==============================================================================
 async function abrirModalEquipoProyecto() {
     if (!activeProjectId) {
