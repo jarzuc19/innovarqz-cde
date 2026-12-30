@@ -1,5 +1,6 @@
 /* ==============================================================================
-   VARIABLES GENERALES Y BASE CDE INNOVARQZ (VERSIÓN 3.3)
+   VARIABLES GENERALES Y BASE CDE INNOVARQZ (VERSIÓN 3.3 — DEPURADO)
+   Estilos exclusivos de visores, capturas y anotador viven en viewers/viewer.css
    ============================================================================== */
 :root {
     --bg-dark: #0b1120;
@@ -358,8 +359,45 @@ tr:hover {
     font-size: 0.78rem;
 }
 
+/* BOTÓN GLOBAL DE CAPTURAS Y NOTAS (DEBAJO DEL HILO EN EL DASHBOARD) */
+#btnCentroCapturasGlobal {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px dashed #475569;
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.2s ease;
+}
+
+#btnCentroCapturasGlobal.tiene-capturas {
+    border-style: solid;
+    border-color: var(--accent-copper);
+    background: rgba(217, 119, 6, 0.16);
+    color: #f8fafc;
+}
+
+#btnCentroCapturasGlobal:hover {
+    border-color: var(--accent-blue);
+    color: #fff;
+}
+
+#badgeCentroCapturas {
+    background: var(--accent-copper);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.72rem;
+}
+
 /* ==============================================================================
-   PANEL DE REVISIÓN Y MODAL DE FIRMA DIGITAL DEL CLIENTE (VERSIÓN 3.0)
+   PANEL DE REVISIÓN Y MODAL DE FIRMA DIGITAL DEL CLIENTE
    ============================================================================== */
 #clientApprovalCard {
     border-left: 4px solid var(--accent-copper);
@@ -412,9 +450,32 @@ tr:hover {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-/* ==============================================================================
-   PIE DE PÁGINA CORPORATIVO (CENTRADO, SOBRIO Y DISCRETO)
-   ============================================================================== */
+/* MODALES GENÉRICOS DEL CDE */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.modal-hidden {
+    display: none !important;
+}
+
+.modal-content {
+    width: 92%;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+/* PIE DE PÁGINA CORPORATIVO */
 .cde-footer {
     width: 100%;
     margin-top: auto;
@@ -445,660 +506,7 @@ tr:hover {
 }
 
 /* ==============================================================================
-   MODAL DE VISUALIZACIÓN (PRESERVACIÓN ESTRICTA DEL MOTOR WEBGL / THREE.JS)
-   ============================================================================== */
-.modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.78);
-    backdrop-filter: blur(4px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.modal-hidden {
-    display: none !important;
-}
-
-.modal-content {
-    width: 92%;
-    max-height: 90vh;
-    overflow-y: auto;
-}
-
-.viewer-modal-layout {
-    width: 95vw;
-    height: 90vh;
-    max-width: 1600px;
-    display: flex;
-    flex-direction: column;
-    padding: 10px;
-    background: #0f172a;
-}
-
-.viewer-modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--card-border);
-}
-
-.viewer-display-area {
-    flex: 1;
-    position: relative;
-    background: #020617;
-    border-radius: 6px;
-    overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    height: 100%;
-}
-
-.viewer-item {
-    width: 100%;
-    height: 100%;
-}
-
-/* Contención estricta del canvas IFC para evitar distorsiones de aspecto */
-#modalIfcContainer {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-}
-
-#modalIfcContainer canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100% !important;
-    height: 100% !important;
-    display: block;
-    outline: none;
-}
-
-.iframe-scaler-wrapper {
-    width: 100%;
-    height: 100%;
-}
-
-.iframe-scaler-wrapper iframe {
-    width: 100%;
-    height: 100%;
-}
-
-.image-zoom-wrapper {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    overflow: hidden;
-}
-
-.image-zoom-wrapper img {
-    max-width: 95%;
-    max-height: 95%;
-    transition: transform 0.05s ease-out;
-}
-
-.drag-capture-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 15;
-    cursor: grab;
-}
-
-.viewer-floating-zoom {
-    position: absolute;
-    bottom: 14px;
-    right: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    z-index: 25;
-}
-
-.viewer-floating-zoom button {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #1e293b;
-    border: 1px solid var(--card-border);
-    color: #fff;
-    font-size: 1rem;
-    cursor: pointer;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
-    transition: background 0.15s, transform 0.15s;
-}
-
-.viewer-floating-zoom button:hover {
-    background: #334155;
-    transform: scale(1.05);
-}
-
-.viewer-loading-banner {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: rgba(15, 23, 42, 0.95);
-    padding: 14px 20px;
-    border-radius: 8px;
-    border: 1px solid var(--accent-copper);
-    color: #fff;
-    text-align: center;
-    z-index: 30;
-}
-
-/* ==============================================================================
-   COMPONENTES EXCLUSIVOS VISOR 3D (VERSIÓN 3.0)
-   ============================================================================== */
-/* Botonera superior de accesos fijos */
-#ifcMainToolbar {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 50;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-#btnToggleToolMenu {
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.8rem;
-    background: #0f172a;
-    color: var(--accent-blue);
-    border: 1px solid var(--accent-blue);
-    border-radius: 6px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: bold;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    transition: background 0.15s, transform 0.15s;
-}
-
-#btnToggleToolMenu:hover {
-    background: #1e293b;
-    transform: translateY(-1px);
-}
-
-/* Botón disparador de captura 3D */
-#btnDispararCaptura {
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.8rem;
-    background: #0f172a;
-    color: var(--accent-green);
-    border: 1px solid var(--accent-green);
-    border-radius: 6px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: bold;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    transition: background 0.15s, transform 0.15s;
-}
-
-#btnDispararCaptura:hover {
-    background: #1e293b;
-    transform: translateY(-1px);
-}
-
-#btnDispararCaptura:active {
-    transform: scale(0.92);
-}
-
-/* Botón de bandeja / observaciones con capturas acumuladas */
-#btnBandejaCapturas {
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.78rem;
-    font-weight: bold;
-    background: var(--accent-copper);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 20px;
-    cursor: pointer;
-    display: none;
-    align-items: center;
-    gap: 6px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-    transition: transform 0.15s, background 0.2s;
-}
-
-#btnBandejaCapturas:hover {
-    transform: scale(1.05);
-    background: var(--accent-copper-hover);
-}
-
-/* Menú desplegable categorizado de herramientas */
-#ifcToolsDropdownMenu {
-    position: absolute;
-    top: 54px;
-    right: 12px;
-    z-index: 55;
-    display: none;
-    background: rgba(15, 23, 42, 0.98);
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(10px);
-    width: 230px;
-    padding: 6px 0;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.btn-subtool {
-    background: #1e293b;
-    color: var(--text-main);
-    border: 1px solid var(--card-border);
-    border-radius: 4px;
-    padding: 5px 2px;
-    font-size: 0.68rem;
-    cursor: pointer;
-    text-align: center;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.btn-subtool:hover {
-    background: #334155;
-    border-color: var(--accent-blue);
-    color: var(--accent-blue);
-}
-
-.menu-tool-row {
-    padding: 7px 14px;
-    font-size: 0.74rem;
-    color: #e2e8f0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    transition: background 0.15s, color 0.15s;
-}
-
-.menu-tool-row:hover {
-    background: rgba(56, 189, 248, 0.12);
-    color: var(--accent-blue);
-}
-
-/* Barra inferior contextual interactiva */
-#ifcContextGuideBar {
-    position: absolute;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 25;
-    background: rgba(15, 23, 42, 0.94);
-    border: 1px solid var(--card-border);
-    padding: 6px 16px;
-    border-radius: 20px;
-    font-size: 0.74rem;
-    color: #cbd5e1;
-    display: none;
-    align-items: center;
-    gap: 12px;
-    backdrop-filter: blur(6px);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-    white-space: nowrap;
-}
-
-#btnCancelActiveTool {
-    background: var(--accent-red);
-    color: #fff;
-    border: none;
-    border-radius: 12px;
-    padding: 2px 8px;
-    font-size: 0.68rem;
-    cursor: pointer;
-    font-weight: bold;
-    transition: opacity 0.15s;
-}
-
-#btnCancelActiveTool:hover {
-    opacity: 0.85;
-}
-
-/* ==============================================================================
-   BANDEJA LATERAL ACOPLABLE ("DOCKING TRAY" ESTILO SKETCHUP)
-   ============================================================================== */
-.ifc-side-tray {
-    position: absolute;
-    top: 56px;
-    right: 12px;
-    bottom: 20px;
-    width: 300px;
-    max-width: calc(100vw - 24px);
-    z-index: 45;
-    display: none;
-    flex-direction: column;
-    gap: 8px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    pointer-events: none;
-    padding-right: 2px;
-}
-
-/* Scrollbar discreto para la bandeja */
-.ifc-side-tray::-webkit-scrollbar {
-    width: 5px;
-}
-.ifc-side-tray::-webkit-scrollbar-track {
-    background: rgba(15, 23, 42, 0.4);
-    border-radius: 4px;
-}
-.ifc-side-tray::-webkit-scrollbar-thumb {
-    background: #334155;
-    border-radius: 4px;
-}
-.ifc-side-tray::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-copper);
-}
-
-.ifc-tray-card {
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
-    backdrop-filter: blur(8px);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-    display: none;
-    pointer-events: auto;
-    flex-shrink: 0;
-    overflow: hidden;
-    transition: border-color 0.2s ease, transform 0.15s ease;
-}
-
-.ifc-tray-card:hover {
-    border-color: #475569;
-}
-
-.tray-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 12px;
-    background: rgba(30, 41, 59, 0.7);
-    border-bottom: 1px solid var(--card-border);
-    cursor: pointer;
-    user-select: none;
-    -webkit-user-select: none;
-    transition: background 0.15s ease;
-}
-
-.tray-card-header:hover {
-    background: rgba(51, 65, 85, 0.8);
-}
-
-.tray-card-title {
-    font-size: 0.78rem;
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.tray-card-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.btn-tray-toggle, 
-.btn-tray-close {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 4px;
-    transition: color 0.15s, transform 0.15s;
-    line-height: 1;
-}
-
-.btn-tray-toggle:hover { 
-    color: var(--accent-blue); 
-    transform: scale(1.1);
-}
-
-.btn-tray-close:hover { 
-    color: var(--accent-red); 
-    transform: scale(1.1);
-}
-
-.tray-card-body {
-    padding: 10px 12px;
-    font-size: 0.74rem;
-    color: #cbd5e1;
-}
-
-/* Árbol de niveles dentro de la bandeja */
-.ifc-levels-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 180px;
-    overflow-y: auto;
-    margin-top: 6px;
-}
-
-.ifc-level-item {
-    background: rgba(30, 41, 59, 0.85);
-    border: 1px solid var(--card-border);
-    padding: 5px 8px;
-    border-radius: 5px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.73rem;
-}
-
-.btn-level-act {
-    border: none;
-    padding: 3px 6px;
-    border-radius: 4px;
-    font-size: 0.68rem;
-    cursor: pointer;
-    font-weight: bold;
-    transition: opacity 0.15s;
-}
-
-.btn-level-act:hover {
-    opacity: 0.9;
-}
-
-/* ==============================================================================
-   CENTRO DE CAPTURAS Y ANOTADOR EN 2 CAPAS (VERSIÓN 3.3)
-   ============================================================================== */
-#btnCentroCapturasGlobal {
-    width: 100%;
-    padding: 9px 12px;
-    border-radius: 8px;
-    border: 1px dashed #475569;
-    background: rgba(15, 23, 42, 0.85);
-    color: #cbd5e1;
-    font-size: 0.78rem;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    transition: all 0.2s ease;
-}
-
-#btnCentroCapturasGlobal.tiene-capturas {
-    border-style: solid;
-    border-color: var(--accent-copper);
-    background: rgba(217, 119, 6, 0.16);
-    color: #f8fafc;
-}
-
-#btnCentroCapturasGlobal:hover {
-    border-color: var(--accent-blue);
-    color: #fff;
-}
-
-#badgeCentroCapturas {
-    background: var(--accent-copper);
-    color: #fff;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 0.72rem;
-}
-
-.captura-thumb-item {
-    position: relative;
-    min-width: 135px;
-    max-width: 135px;
-    background: #0f172a;
-    border: 1px solid var(--card-border);
-    border-radius: 6px;
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex-shrink: 0;
-}
-
-.captura-thumb-item img {
-    width: 100%;
-    height: 74px;
-    object-fit: cover;
-    border-radius: 4px;
-}
-
-.captura-thumb-meta {
-    font-size: 0.63rem;
-    color: #cbd5e1;
-    line-height: 1.25;
-}
-
-.captura-thumb-actions {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: flex;
-    gap: 4px;
-}
-
-.btn-edit-thumb,
-.btn-delete-thumb {
-    border: none;
-    border-radius: 4px;
-    width: 22px;
-    height: 22px;
-    font-size: 0.68rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-}
-
-.btn-edit-thumb {
-    background: rgba(2, 132, 199, 0.92);
-}
-
-.btn-delete-thumb {
-    background: rgba(239, 68, 68, 0.92);
-}
-
-#modalAnotadorCaptura {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.88);
-    backdrop-filter: blur(4px);
-    z-index: 100050;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-}
-
-.anotador-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 8px;
-    background: #0f172a;
-    border: 1px solid var(--card-border);
-    border-radius: 6px;
-}
-
-.anotador-tool-btn {
-    background: #1e293b;
-    border: 1px solid var(--card-border);
-    color: #e2e8f0;
-    padding: 4px 8px;
-    border-radius: 5px;
-    font-size: 0.72rem;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-}
-
-.anotador-tool-btn:hover {
-    background: #334155;
-}
-
-.anotador-tool-btn.active {
-    background: var(--accent-blue-hover);
-    border-color: var(--accent-blue);
-    color: #fff;
-    font-weight: bold;
-}
-
-.anotador-stage {
-    position: relative;
-    margin: 0 auto;
-    background: #020617;
-    border: 1px solid var(--card-border);
-    border-radius: 6px;
-    overflow: hidden;
-    line-height: 0;
-}
-
-#anotadorCanvasBase {
-    display: block;
-    max-width: 100%;
-    height: auto;
-}
-
-#anotadorCanvasDibujo {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    cursor: crosshair;
-    touch-action: none;
-}
-
-/* ==============================================================================
-   RESPONSIVE: TABLETS Y PANTALLAS MEDIANAS (<= 992px)
+   RESPONSIVE CDE GENERAL: TABLETS (<= 992px)
    ============================================================================== */
 @media (max-width: 992px) {
     body {
@@ -1155,7 +563,7 @@ tr:hover {
 }
 
 /* ==============================================================================
-   RESPONSIVE: MÓVILES (<= 600px)
+   RESPONSIVE CDE GENERAL: MÓVILES (<= 600px)
    ============================================================================== */
 @media (max-width: 600px) {
     .navbar {
@@ -1236,7 +644,6 @@ tr:hover {
         max-height: 340px;
     }
 
-    /* Adaptación del panel de aprobación y modal de firma en móviles */
     #clientApprovalCard div[style*="grid-template-columns: 1fr 1fr"],
     #clientSignatureModal div[style*="grid-template-columns: 1fr 1fr"] {
         grid-template-columns: 1fr !important;
@@ -1246,14 +653,6 @@ tr:hover {
     #clientSignatureCanvas {
         width: 100% !important;
         height: 95px !important;
-    }
-
-    .viewer-modal-layout {
-        width: 100vw;
-        height: 100vh;
-        max-height: 100vh;
-        border-radius: 0;
-        padding: 6px;
     }
 
     .cde-footer {
@@ -1267,45 +666,5 @@ tr:hover {
 
     .cde-footer-sep {
         display: none;
-    }
-
-    /* Adaptaciones del visor en pantallas estrechas */
-    #ifcMainToolbar {
-        top: 8px;
-        right: 8px;
-        gap: 4px;
-    }
-
-    #ifcMainToolbar .btn-toolbar-text {
-        display: none !important;
-    }
-
-    #btnToggleToolMenu,
-    #btnDispararCaptura,
-    #btnBandejaCapturas {
-        padding: 0 8px !important;
-        height: 34px !important;
-    }
-
-    #ifcToolsDropdownMenu {
-        top: 48px;
-        right: 8px;
-        width: calc(100vw - 16px);
-        max-width: 250px;
-    }
-
-    /* Bandeja adaptable en móviles */
-    .ifc-side-tray {
-        top: 50px !important;
-        right: 8px !important;
-        bottom: 80px !important;
-        width: calc(100vw - 16px) !important;
-    }
-
-    #ifcContextGuideBar {
-        bottom: 8px;
-        padding: 5px 12px;
-        font-size: 0.68rem;
-        max-width: calc(100vw - 20px);
     }
 }
