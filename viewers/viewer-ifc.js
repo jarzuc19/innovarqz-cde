@@ -894,7 +894,7 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
         USE_FAST_BOOLS: true
     };
 
-const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
+    const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
     if (modelID === -1) {
         throw new Error(
             `No se pudo abrir "${fileName}". El archivo IFC puede estar corrupto, incompleto o tener un esquema incompatible.`
@@ -902,12 +902,13 @@ const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
     }
     currentLoadedModelID = modelID;
 
-    try {
-        const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
-        const subGroup = new THREE.Group();
-        const modelMeshes = [];
-        const modelEdges = [];
+    // Declaradas fuera del try para mantener el alcance tras el catch
+    const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
+    const subGroup = new THREE.Group();
+    const modelMeshes = [];
+    const modelEdges = [];
 
+    try {
         const edgeLineMaterial = new THREE.LineBasicMaterial({
             color: 0x334155,
             transparent: true,
@@ -1007,7 +1008,7 @@ const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
         if (currentLoadedModelID === modelID) currentLoadedModelID = null;
         throw err;
     }
-    
+
     notify(92, "Alineando coordenadas y actualizando entorno federado...");
 
     if (!ifcGlobalOffset) {
