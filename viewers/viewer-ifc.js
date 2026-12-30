@@ -203,7 +203,6 @@ function obtenerTexturasProcedurales(perfil) {
     canvasBump.height = size;
     const ctx = canvasBump.getContext("2d");
 
-    // Base neutra gris
     ctx.fillStyle = "#808080";
     ctx.fillRect(0, 0, size, size);
 
@@ -215,7 +214,6 @@ function obtenerTexturasProcedurales(perfil) {
             ctx.fillStyle = `rgb(${v},${v},${v})`;
             ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
         }
-        // Sutiles marcas de formaleta
         ctx.strokeStyle = "rgba(65,65,65,0.28)";
         ctx.lineWidth = 1;
         ctx.strokeRect(0, 0, size, size / 2);
@@ -566,6 +564,58 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 
     if (!ifcGlobalListenersConfigured) {
         ifcGlobalListenersConfigured = true;
+
+        // ESCAPE EN CASCADA (fase de captura): evita cerrar el visor si hay menú, herramienta o selección activa
+        window.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+
+            const modalViewer = document.getElementById("viewerModal");
+            if (modalViewer && modalViewer.style.display === "none") return;
+
+            // 1. Cerrar menú contextual o menú de herramientas si están abiertos
+            const menuCtx = document.getElementById("ifcContextMenu");
+            if (menuCtx && menuCtx.style.display === "flex") {
+                ocultarMenuContextualIFC();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            const menuTools = document.getElementById("ifcToolsDropdownMenu");
+            if (menuTools && menuTools.style.display === "block") {
+                ocultarMenuHerramientasIFC();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 2. Salir de modos interactivos (Medición, Caminar o Selección de losa)
+            if (isMeasureToolActive || isWalkModeActive || isPickSlabModeActive) {
+                cancelarHerramientaActiva();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 3. Deseleccionar elemento resaltado / cerrar tarjeta de propiedades sin cerrar el visor
+            const propCard = document.getElementById("ifcPropertyCard");
+            const hayPropCardAbierta = propCard && propCard.style.display !== "none";
+            if (highlightedMesh || hayPropCardAbierta) {
+                cerrarCardPropiedadesIFC();
+                lastClickedMesh = null;
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 4. Si había un resaltado de Clash activo, limpiarlo antes de cerrar el visor
+            if (clashHighlightedMeshes.size > 0) {
+                limpiarResaltadoClashIFC();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+        }, true);
 
         window.addEventListener('click', (e) => {
             const menuCtx = document.getElementById("ifcContextMenu");
