@@ -1,6 +1,7 @@
 // ==============================================================================
-// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.2
-// Federación Multi-Modelo IFC, Materiales PBR con Texturas Procedurales, Psets y Clash Detection
+// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.3
+// Federación Multi-Modelo IFC, Materiales PBR con Texturas Procedurales, Psets,
+// Clash Detection y Puente hacia viewers/capturador-anotador.js
 // ==============================================================================
 let ifcGlobalListenersConfigured = false;
 let ifcScene = null;
@@ -14,12 +15,12 @@ let ifcMasterGroup = null;
 let ifcGlobalOffset = null;
 let ifcModelBounds = { center: new THREE.Vector3(), size: new THREE.Vector3(), maxDim: 30, minY: 0, maxY: 30 };
 
-// Registro Multi-Modelo Federado v3.2
+// Registro Multi-Modelo Federado v3.3
 // Cada entrada: { modelID, fileName, disciplina, driveUrl, group, meshes, edges, visible, ghostMode }
 const ifcFederatedModels = [];
 let currentLoadedModelID = null;
 
-// Iluminación, Entorno IBL y Calidad Visual PBR v3.2
+// Iluminación, Entorno IBL y Calidad Visual PBR
 let ifcPbrHighQuality = true;
 let ifcDaylightMode = false;
 let ifcSunLight = null;
@@ -27,7 +28,7 @@ let ifcHemiLight = null;
 let ifcFillLight = null;
 let ifcEnvMapTexture = null;
 
-// Cachés PBR y materiales reutilizables v3.2
+// Cachés PBR y materiales reutilizables
 const ifcProceduralTexturesCache = new Map();
 const ifcMaterialCache = new Map();
 let ifcHighlightSelectMaterial = null;
@@ -104,7 +105,7 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
 }
 
 // ==============================================================================
-// MOTOR PBR v3.2: BOX-UV + TEXTURAS PROCEDURALES + ENTORNO IBL (PMREM)
+// MOTOR PBR: BOX-UV + TEXTURAS PROCEDURALES + ENTORNO IBL (PMREM)
 // ==============================================================================
 function crearEntornoEstudioPBR(renderer) {
     if (ifcEnvMapTexture) return ifcEnvMapTexture;
@@ -423,8 +424,6 @@ let walkLastMousePos = { x: 0, y: 0 };
 let walkListenersConfigured = false;
 const highlightedSlabs = [];
 
-const capturasBandeja = [];
-
 let raycaster = null;
 let mousePointer = null;
 let highlightedMesh = null;
@@ -432,7 +431,7 @@ let originalMaterial = null;
 let lastClickedMesh = null;
 const ifcMeshesList = [];
 
-// Estado Clash Detection v3.2
+// Estado Clash Detection
 let detectedClashesList = [];
 const clashHighlightedMeshes = new Map();
 
@@ -523,7 +522,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
         RIGHT: THREE.MOUSE.NONE
     };
 
-    // Iluminación arquitectónica PBR calibrada (Hemisférica + Solar con sombras + Relleno)
+    // Iluminación arquitectónica PBR calibrada
     ifcHemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.65);
     ifcHemiLight.position.set(0, 80, 0);
     ifcScene.add(ifcHemiLight);
@@ -565,23 +564,20 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     if (!ifcGlobalListenersConfigured) {
         ifcGlobalListenersConfigured = true;
 
-        // ESCAPE EN CASCADA (fase de captura): cubre menús, modales, modos, selección, clash, corte y bandeja lateral
+        // ESCAPE EN CASCADA (fase de captura)
         window.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
 
             const modalViewer = document.getElementById("viewerModal");
             if (modalViewer && modalViewer.style.display === "none") return;
 
-            // 1. Modal de capturas consolidadas (si está abierto encima del visor)
-            const modalCapturas = document.getElementById("capturaConsolidadaModal");
-            if (modalCapturas && modalCapturas.style.display !== "none" && !modalCapturas.classList.contains("modal-hidden")) {
-                cerrarModalCapturasConsolidadas();
-                e.preventDefault();
-                e.stopPropagation();
-                return;
-            }
+            // Si el editor de anotaciones o la bandeja de capturas están abiertos, capturador-anotador.js los cierra primero
+            const editorAnotador = document.getElementById("modalAnotadorCaptura");
+            if (editorAnotador && editorAnotador.style.display !== "none") return;
 
-            // 2. Menú contextual o menú desplegable de herramientas
+            const modalCapturas = document.getElementById("capturaConsolidadaModal");
+            if (modalCapturas && modalCapturas.style.display !== "none" && !modalCapturas.classList.contains("modal-hidden")) return;
+
             const menuCtx = document.getElementById("ifcContextMenu");
             if (menuCtx && menuCtx.style.display === "flex") {
                 ocultarMenuContextualIFC();
@@ -598,7 +594,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 3. Modos interactivos (Medición 3D, Caminar o Selección de losa)
             if (isMeasureToolActive) {
                 desactivarModoMedicion();
                 e.preventDefault();
@@ -619,7 +614,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 4. Elemento seleccionado / tarjeta de propiedades
             const propCard = document.getElementById("ifcPropertyCard");
             const hayPropCardAbierta = propCard && propCard.style.display !== "none" && propCard.style.display !== "";
             if (highlightedMesh || hayPropCardAbierta) {
@@ -630,7 +624,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 5. Resaltado de Clash activo
             if (clashHighlightedMeshes.size > 0) {
                 limpiarResaltadoClashIFC();
                 e.preventDefault();
@@ -638,7 +631,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 6. Herramienta de Corte / Sección activa
             if (isSectionToolActive) {
                 alternarPanelCorteIFC();
                 e.preventDefault();
@@ -646,7 +638,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 7. Cualquier otra tarjeta abierta en la bandeja lateral
             const tarjetasBandeja = [
                 { id: "ifcLevelsCard", fn: cerrarPanelNivelesIFC },
                 { id: "ifcFederationCard", fn: cerrarPanelFederacionIFC },
@@ -826,7 +817,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 }
 
 // ==============================================================================
-// NÚCLEO DE CARGA ADITIVA PARA FEDERACIÓN MULTI-MODELO IFC (v3.2)
+// NÚCLEO DE CARGA ADITIVA PARA FEDERACIÓN MULTI-MODELO IFC
 // ==============================================================================
 async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = false, reportProgress = null) {
     const notify = (pct, msg) => {
@@ -902,7 +893,6 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
     }
     currentLoadedModelID = modelID;
 
-    // Declaradas fuera del try para mantener el alcance tras el catch
     const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
     const subGroup = new THREE.Group();
     const modelMeshes = [];
@@ -1433,7 +1423,7 @@ function alternarCalidadVisualPBR() {
 }
 
 // ==============================================================================
-// DETECCIÓN DE CRUCES Y DUPLICIDADES ENTRE DISCIPLINAS (CLASH DETECTION v3.2)
+// DETECCIÓN DE CRUCES Y DUPLICIDADES ENTRE DISCIPLINAS (CLASH DETECTION)
 // ==============================================================================
 function alternarPanelClashIFC() {
     const card = document.getElementById("ifcClashCard");
@@ -1910,140 +1900,29 @@ function ocultarElementoSeleccionadoIFC() {
     }
 }
 
+// ==============================================================================
+// PUENTE DE CAPTURA HACIA viewers/capturador-anotador.js (v3.3)
+// ==============================================================================
+function capturarFrameIFC() {
+    if (!ifcRenderer || !ifcScene || !ifcCamera) return null;
+    ifcRenderer.render(ifcScene, ifcCamera);
+    const dataUrl = ifcRenderer.domElement.toDataURL("image/png");
+    const fileName = ifcFederatedModels[0]?.fileName || "Modelo_Principal.ifc";
+    const discs = [...new Set(ifcFederatedModels.map(m => m.disciplina))].join("+");
+    return {
+        dataUrl,
+        fileName,
+        detalle: discs ? `Disciplinas: ${discs}` : ""
+    };
+}
+window.capturarFrameIFC = capturarFrameIFC;
+
 function agregarCapturaABandejaIFC() {
     ocultarMenuContextualIFC();
     ocultarMenuHerramientasIFC();
-    if (!ifcRenderer || !ifcScene || !ifcCamera) return;
-
-    ifcRenderer.render(ifcScene, ifcCamera);
-    const dataUrl = ifcRenderer.domElement.toDataURL("image/png");
-
-    capturasBandeja.push(dataUrl);
-    actualizarBotonBandejaCapturas();
-
-    const btnBandeja = document.getElementById("btnBandejaCapturas");
-    if (btnBandeja) {
-        btnBandeja.style.transform = "scale(1.15)";
-        setTimeout(() => { btnBandeja.style.transform = "scale(1)"; }, 200);
+    if (typeof capturarDesdeVisorActivo === "function") {
+        capturarDesdeVisorActivo({ abrirEditor: false });
     }
-
-    mostrarGuiaContextual(`📸 <strong>Captura guardada</strong> (${capturasBandeja.length} en bandeja). Haz clic en "Observación" para compilar el informe PDF.`);
-}
-
-function actualizarBotonBandejaCapturas() {
-    const btn = document.getElementById("btnBandejaCapturas");
-    const countSpan = document.getElementById("trayCounter");
-    if (!btn) return;
-
-    if (capturasBandeja.length > 0) {
-        btn.style.display = "flex";
-        if (countSpan) countSpan.innerText = capturasBandeja.length;
-    } else {
-        btn.style.display = "none";
-    }
-}
-
-function abrirModalCapturasConsolidadas() {
-    if (capturasBandeja.length === 0) return;
-
-    const modal = document.getElementById("capturaConsolidadaModal");
-    const countLabel = document.getElementById("capturasCountLabel");
-    const checkSubsanacion = document.getElementById("checkSubsanacionGroup");
-
-    if (countLabel) countLabel.innerText = capturasBandeja.length;
-
-    if (checkSubsanacion && currentUser) {
-        const esMod = currentUser.cargo.includes("MODELADOR") || currentUser.cargo.includes("SUPER_ADMIN");
-        checkSubsanacion.style.display = esMod ? "block" : "none";
-    }
-
-    renderizarMiniaturasBandeja();
-
-    if (modal) {
-        modal.style.setProperty("display", "flex", "important");
-        modal.classList.remove("modal-hidden");
-        modal.classList.add("modal-overlay");
-    }
-}
-
-function renderizarMiniaturasBandeja() {
-    const container = document.getElementById("galeriaThumbsContainer");
-    const countLabel = document.getElementById("capturasCountLabel");
-    if (!container) return;
-
-    container.innerHTML = "";
-    if (countLabel) countLabel.innerText = capturasBandeja.length;
-
-    capturasBandeja.forEach((dataUrl, idx) => {
-        const item = document.createElement("div");
-        item.className = "captura-thumb-item";
-        item.innerHTML = `
-            <img src="${dataUrl}" alt="Captura ${idx + 1}">
-            <button type="button" class="btn-delete-thumb" onclick="eliminarCapturaDeBandeja(${idx})">✕</button>
-        `;
-        container.appendChild(item);
-    });
-}
-
-function eliminarCapturaDeBandeja(index) {
-    capturasBandeja.splice(index, 1);
-    actualizarBotonBandejaCapturas();
-    renderizarMiniaturasBandeja();
-
-    if (capturasBandeja.length === 0) {
-        cerrarModalCapturasConsolidadas();
-    }
-}
-
-function cerrarModalCapturasConsolidadas() {
-    const modal = document.getElementById("capturaConsolidadaModal");
-    if (modal) {
-        modal.style.display = "none";
-        modal.classList.remove("modal-overlay");
-        modal.classList.add("modal-hidden");
-    }
-}
-
-async function guardarCapturasEnPCLocal() {
-    if (capturasBandeja.length === 0) return;
-
-    for (let i = 0; i < capturasBandeja.length; i++) {
-        const dataUrl = capturasBandeja[i];
-        const numSec = (i + 1 < 10) ? `0${i + 1}` : `${i + 1}`;
-        const defaultName = `Captura_${activeProjectCode || 'BIM'}_${numSec}.png`;
-
-        const blob = await (await fetch(dataUrl)).blob();
-
-        if (window.showSaveFilePicker) {
-            try {
-                const handle = await window.showSaveFilePicker({
-                    suggestedName: defaultName,
-                    types: [{
-                        description: 'Imagen PNG',
-                        accept: { 'image/png': ['.png'] },
-                    }],
-                });
-                const writable = await handle.createWritable();
-                await writable.write(blob);
-                await writable.close();
-            } catch (err) {
-                if (err.name !== 'AbortError') descargarBlobTradicional(blob, defaultName);
-            }
-        } else {
-            descargarBlobTradicional(blob, defaultName);
-        }
-    }
-}
-
-function descargarBlobTradicional(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
 }
 
 function extraerNivelesDelModeloIFC() {
