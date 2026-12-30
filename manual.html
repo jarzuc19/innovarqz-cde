@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manual de Operación CDE v3.1 | InnovArqZ Soluciones Integrales</title>
+    <title>Manual de Operación CDE v3.2 | InnovArqZ Soluciones Integrales</title>
     <style>
         :root {
             --bg-main: #0b1120;
@@ -249,16 +249,6 @@
             color: #fca5a5;
         }
 
-        .card-success {
-            background: rgba(16, 185, 129, 0.08);
-            border-left: 4px solid var(--accent-emerald);
-            border-radius: 6px;
-            padding: 14px 18px;
-            margin: 18px 0;
-            font-size: 0.85rem;
-            color: #6ee7b7;
-        }
-
         .table-responsive {
             width: 100%;
             overflow-x: auto;
@@ -434,14 +424,14 @@
             <div class="sidebar-brand">Innov<span>ArqZ</span></div>
             <button class="btn-close-sidebar" onclick="toggleSidebar()">✕</button>
         </div>
-        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.1 (2026)</div>
+        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.2 (2026)</div>
 
         <div class="search-box">
             <input type="text" id="manualSearch" placeholder="Buscar token, cde-admin, lote, categoría..." onkeyup="filterManual()">
         </div>
 
         <ul class="nav-sections" id="sidebarLinks">
-            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.1</a></li>
+            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.2</a></li>
             <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro OTP y cde-admin</a></li>
             <li><a href="#roles" onclick="closeSidebarOnMobile()">3. Matriz de Roles, Contadores y Búsqueda</a></li>
             <li><a href="#cde-cycle" onclick="closeSidebarOnMobile()">4. Ciclo de Información ISO 19650</a></li>
@@ -466,21 +456,22 @@
     <main class="manual-content">
         <header class="manual-header">
             <h1>Manual de Operación del Entorno Común de Datos (CDE)</h1>
-            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.1)</p>
+            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.2)</p>
         </header>
 
         <!-- CAPÍTULO 1 -->
         <section class="manual-chapter" id="intro">
-            <h2>1. Introducción y Arquitectura v3.1</h2>
+            <h2>1. Introducción y Arquitectura v3.2</h2>
             <p>El Entorno Común de Datos (CDE) de <strong>InnovArqZ Soluciones Integrales</strong> centraliza la gestión, revisión, auditoría y entrega de documentación técnica multidisciplinar en proyectos de consultoría BIM/CIM, arquitectura e ingeniería civil.</p>
             <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, garantizando el cumplimiento estricto del estándar internacional <strong>ISO 19650-2</strong>.</p>
             <div class="card-tip">
-                <strong>Novedades Clave Versión 3.1:</strong>
+                <strong>Novedades Clave Versión 3.2:</strong>
                 <ul style="margin-top:6px; margin-bottom:0;">
-                    <li><strong>Autovalidación OTP en Tiempo Real:</strong> Al digitar o pegar el 6.º número del token de acceso (tanto en el Portal CDE como en <code>cde-admin</code>), el sistema valida e ingresa automáticamente sin requerir clic adicional.</li>
-                    <li><strong>Blindaje del Panel Administrativo (<code>cde-admin</code>):</strong> El servidor verifica el origen de la solicitud y bloquea el envío de tokens OTP a cualquier usuario que no tenga cargo directivo (<code>SUPER_ADMIN</code>, <code>BIM Manager</code> o <code>Director General</code>), respetando además su <code>cargo</code> global al asignar proyectos.</li>
-                    <li><strong>Archivado Múltiple Manual por Lote:</strong> Función exclusiva para <code>BIM Manager</code>, <code>Director General</code> y <code>SUPER_ADMIN</code> que permite seleccionar y retirar múltiples entregables hacia <code>04_ARCHIVED</code> desde <code>01_WIP</code>, <code>02_SHARED</code> y <code>03_PUBLISHED</code> con un único motivo técnico y registro consolidado.</li>
-                    <li><strong>Gobernanza Contractual BEP, TIDP y Visor 3D Federado:</strong> Mantiene intactos el asistente de proyectos en 4 pasos, hitos TIDP/KPI, Órdenes de Cambio con firma digital, federación multi-modelo IFC, Clash Detection y Estudio Solar PBR.</li>
+                    <li><strong>Banco de Versiones <code>04_ARCHIVED</code> Limpio:</strong> Se filtran visualmente los eventos de bitácora (<code>RETIRO_ENTREGABLE</code> y <code>RETIRO_LOTE_ENTREGABLES</code>) para mostrar únicamente archivos históricos reales (<code>_OLD_</code> y <code>_RETIRED_</code>).</li>
+                    <li><strong>Códigos Oficiales <code>BEP</code> y <code>OC</code>:</strong> Formalizados como tipos documentales válidos en el campo 4 de la norma ISO 19650, con enrutamiento automático a <code>03_PUBLISHED / 03_Actas_y_Memorias</code>.</li>
+                    <li><strong>Estándar PDF Tamaño Carta Unificado:</strong> <code>acta-generator.js</code>, <code>bep-generator.js</code> y <code>oc-generator.js</code> comparten formato Carta (<code>612 × 792 pt</code>), membrete corporativo, pie de página y hash <strong>SHA-256</strong> visible, además de paginación dinámica para más de 4 capturas 3D.</li>
+                    <li><strong>Plantillas BEP en Proyectos Existentes, Filtros TIDP y Rondas de Ajuste:</strong> El tablero TIDP suma filtros por Fase/Disciplina/Estado, enlaces directos al visor, contador de rondas de ajuste, panel de entregables auxiliares y carga de plantillas para proyectos creados sin BEP.</li>
+                    <li><strong>Visor 3D IFC Mejorado:</strong> Lectura de <strong>Property Sets (<code>Psets</code>)</strong>, tolerancia de <em>Clash Detection</em> configurable en milímetros, estabilidad de eventos globales y respaldo automático <em>Abrir en Google Drive</em> ante fallos o demoras.</li>
                 </ul>
             </div>
         </section>
@@ -488,10 +479,10 @@
         <!-- CAPÍTULO 2 -->
         <section class="manual-chapter" id="seguridad-otp">
             <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y cde-admin</h2>
-            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.1 utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
+            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.2 utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.1)</h4>
+                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.2)</h4>
                 <svg width="100%" height="105" viewBox="0 0 740 105" style="margin: 0 auto; display: block;">
                     <rect x="10" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
                     <text x="90" y="47" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">1. Correo Registrado</text>
@@ -596,7 +587,7 @@
                 <strong>Protección del <code>cargo</code> Global en <code>cde-admin</code>:</strong> Cuando un usuario ya existe en el directorio, asignarle o actualizarle un rol en un proyecto puntual (por ejemplo, <code>CLIENTE</code> o <code>MODELADOR</code>) <strong>no sobrescribe su <code>cargo</code> global</strong>. De este modo, un <code>Director General</code> o <code>BIM Manager</code> puede probar o participar con distintos roles por proyecto sin perder sus privilegios administrativos.
             </div>
 
-            <h3>3.1. Contadores por Contenedor, Orden Cronológico y Buscador Instantáneo</h3>
+            <h3>3.1. Contadores por Contenedor, Orden Cronológico y Búsqueda Instantánea</h3>
             <ul>
                 <li><strong>Contadores en Tiempo Real:</strong> Cada pestaña muestra entre paréntesis la cantidad exacta de entregables activos (ej. <code>01_WIP (3)</code>, <code>02_SHARED (8)</code>, <code>03_PUBLISHED (7)</code>, <code>04_ARCHIVED (15)</code>).</li>
                 <li><strong>Orden Cronológico Descendente:</strong> Tanto la tabla principal de entregables como la Bitácora de Eventos y el Acta de Satisfacción presentan los registros ordenados estrictamente <strong>del más reciente al más antiguo</strong>, facilitando el seguimiento inmediato de las últimas entregas.</li>
@@ -762,6 +753,8 @@
                         <tr><td><code>MEM</code></td><td>Memoria de Cálculo</td><td>Memorias de cálculo estructural y memorias técnicas MEP.</td><td>.pdf, .docx, .xlsx</td></tr>
                         <tr><td><code>ACT</code></td><td>Acta Administrativa</td><td>Actas de reunión, recibo a satisfacción y cierre de hitos.</td><td>.pdf</td></tr>
                         <tr><td><code>CON</code></td><td>Documento Legal</td><td>Contratos de consultoría, pólizas y acuerdos formales.</td><td>.pdf</td></tr>
+                        <tr><td><code>BEP</code></td><td>Plan de Ejecución BIM</td><td>Línea base contractual, estándares técnicos y matriz TIDP vigente.</td><td>.pdf</td></tr>
+                        <tr><td><code>OC</code></td><td>Orden de Cambio Contractual</td><td>Anexos de modificación de alcance, plazo o valor firmados por el cliente.</td><td>.pdf</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -809,7 +802,7 @@
                         <tr><td><code>VI (Videos / Animación)</code></td><td>.mp4, .mov, .webm, .mkv, .avi</td><td>Registrar videos terminados en .pdf o nombrados como PL.</td></tr>
                         <tr><td><code>IM (Imágenes / Renders)</code></td><td>.png, .jpg, .jpeg, .webp, .tiff</td><td>Registrar imágenes o renders sueltos terminados en .pdf.</td></tr>
                         <tr><td><code>INF / MEM (Informes/Memorias)</code></td><td>.pdf, .xlsx, .docx, .html</td><td>Asignar extensiones de video o modelos tridimensionales.</td></tr>
-                        <tr><td><code>ACT / CON (Actas/Contratos)</code></td><td>.pdf</td><td>Cualquier formato que no sea lectura fija contractual firmada.</td></tr>
+                        <tr><td><code>ACT / CON / BEP / OC</code></td><td>.pdf</td><td>Cualquier formato que no sea lectura fija contractual firmada.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1062,7 +1055,7 @@
                 <li>Presiona <strong>"📸 Capturar"</strong> en la barra superior o haz clic derecho sobre el modelo y selecciona <em>Tomar Captura de Pantalla</em>.</li>
                 <li>Aparecerá el botón <strong>"📋 Observación (N)"</strong> indicando las capturas guardadas en la bandeja.</li>
                 <li>Al abrir el modal, describe el Asunto y el Detalle Técnico de la incidencia o modificación requerida.</li>
-                <li>Al presionar <strong>"🚀 Publicar en CDE"</strong>, el sistema compila un <strong>Informe Técnico Oficial en PDF</strong> con membrete corporativo, fecha, autor y fotos maquetadas, guardándolo en <code>02_SHARED / 03_Informes_Interferencias</code> y notificando al equipo por correo.</li>
+                <li>Al presionar <strong>"🚀 Publicar en CDE"</strong>, el sistema compila un <strong>Informe Técnico Oficial en PDF</strong> (Tamaño Carta, paginación automática) con membrete corporativo, fecha, autor y fotos maquetadas, guardándolo en <code>02_SHARED / 03_Informes_Interferencias</code> y notificando al equipo por correo.</li>
             </ol>
         </section>
 
@@ -1102,11 +1095,11 @@
 
         <!-- CAPÍTULO 16 -->
         <section class="manual-chapter" id="actas">
-            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.1)</h2>
-            <p>La <strong>Versión 3.1</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
+            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.2)</h2>
+            <p>La <strong>Versión 3.2</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.1)</h4>
+                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.2)</h4>
                 <svg width="100%" height="155" viewBox="0 0 720 155" style="margin: 0 auto; display: block;">
                     <rect x="20" y="20" width="280" height="55" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
                     <text x="160" y="43" fill="#ef4444" font-size="11" font-weight="bold" text-anchor="middle">🚨 Solicitar Ajustes Técnicos</text>
@@ -1130,7 +1123,7 @@
             <h3>16.1. Solicitud de Ajustes Técnicos (Sin Rúbrica)</h3>
             <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites notariales innecesarios.</p>
 
-            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.1)</h3>
+            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.2)</h3>
             <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, ejecutando un proceso transaccional bloqueado contra doble clic en dos etapas:</p>
             <ol>
                 <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el lienzo digital.</li>
@@ -1146,9 +1139,11 @@
             <p>El motor de gobernanza contractual <strong>TIDP &amp; KPIs</strong> es accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y se configura desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
             <ul>
                 <li><strong>Asistente Unificado en 4 Pasos:</strong> Al crear un proyecto, se definen simultáneamente la identificación contractual, los parámetros técnicos del <strong>BEP</strong> (sistema de coordenadas, LOD objetivo, tolerancia de colisiones y rondas de ajuste incluidas), la matriz de entregas esperadas (<strong>TIDP</strong>) y los permisos OTP del equipo.</li>
-                <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_INF_BEP_A1.pdf</code> en <code>03_PUBLISHED</code> y permite editar sus parámetros o hitos en cualquier corte recompilando la versión vigente.</li>
+                <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_BEP_COOR_A1.pdf</code> en <code>03_PUBLISHED</code> (Tamaño Carta con Hash SHA-256 visible) y permite editar sus parámetros o hitos en cualquier corte recompilando la versión vigente.</li>
+                <li><strong>Plantillas BEP en Proyectos Existentes:</strong> Desde el botón <code>⚙️ Editar BEP / TIDP</code>, los proyectos creados sin BEP pueden precargar cualquiera de las plantillas corporativas (indicando fecha de inicio y plazo en días).</li>
+                <li><strong>Filtros, Visor Directo y Rondas de Ajuste:</strong> La matriz TIDP permite filtrar por <em>Fase</em>, <em>Disciplina</em> y <em>Estado</em>, abrir cada archivo en el visor con un clic, consultar los <strong>Entregables Auxiliares (<code>+N</code>)</strong> y monitorear en vivo las <strong>Rondas de Ajuste</strong> consumidas frente al límite del BEP.</li>
                 <li><strong>Cruce Automático y Tablero KPI:</strong> El CDE compara la raíz ISO (5 campos) de cada hito programado contra los entregables activos en la bitácora, calculando el avance global, cumplimiento a tiempo y alertas de retraso.</li>
-                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC y se recalibran automáticamente las fechas límite del cronograma.</li>
+                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC (Tamaño Carta con firma bilateral y Hash SHA-256) y se recalibran automáticamente las fechas límite del cronograma.</li>
             </ul>
         </section>
 
@@ -1158,7 +1153,8 @@
             <p>El motor OpenBIM 3D incorpora herramientas avanzadas de coordinación espacial y simulación ambiental sin comprometer la fluidez en el navegador:</p>
             <ul>
                 <li><strong>🏗️ Federación Multi-Modelo IFC:</strong> Permite sumar modelos adicionales del proyecto (<code>ARQ</code>, <code>EST</code>, <code>MEP</code>) sobre un punto de origen compartido. Cada disciplina cuenta con controles individuales para mostrar/ocultar, aislar, activar <strong>Modo Translúcido (Ghost / X-Ray)</strong> y apagar elementos estructurales dentro del modelo arquitectónico para evitar duplicidades visuales.</li>
-                <li><strong>⚡ Detección de Cruces y Duplicidades (Clash Detection):</strong> Analiza intersecciones espaciales entre disciplinas cargadas diferenciando entre <strong>Choques físicos</strong> (penetración &gt; 12 mm) y <strong>Duplicados</strong> (misma categoría superpuesta &gt; 55 %). Al seleccionar un hallazgo, el visor pone el edificio en modo translúcido, resalta ambas piezas en rojo y naranja y enfoca la cámara directo en el punto de conflicto para capturarlo con <code>📸</code>.</li>
+                <li><strong>⚡ Detección de Cruces y Duplicidades (Clash Detection):</strong> Analiza intersecciones espaciales entre disciplinas cargadas diferenciando entre <strong>Choques físicos</strong> y <strong>Duplicados</strong> (misma categoría superpuesta &gt; 55 %). Al seleccionar un hallazgo, el visor pone el edificio en modo translúcido, resalta ambas piezas en rojo y naranja y enfoca la cámara directo en el punto de conflicto para capturarlo con <code>📸</code>.</li>
+                <li><strong>📋 Property Sets (<code>Psets</code>) y Tolerancia Configurable:</strong> Al seleccionar un elemento en el visor 3D se consultan sus <em>Property Sets</em> nativos del archivo IFC. Además, el panel de <em>Clash Detection</em> permite ajustar la tolerancia en milímetros según la fase BIM (por defecto <code>12 mm</code>).</li>
                 <li><strong>☀️ Estudio Solar (Asoleamiento) y Calidad PBR:</strong> Permite calibrar la orientación del Norte / salida del sol (Azimut <code>0°–360°</code>) y recorrer la trayectoria horaria (<code>06:00 AM – 06:00 PM</code>) proyectando sombras suaves en tiempo real, además de alternar entre ambiente <em>Estudio Oscuro</em> y <em>Luz Día</em>.</li>
             </ul>
         </section>
