@@ -1,5 +1,5 @@
 // ==============================================================================
-// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.2 MODULAR)
+// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.3 MODULAR)
 // ==============================================================================
 const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
 const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
@@ -34,6 +34,7 @@ const REGLAS_TIPO_EXTENSION = {
     "IM": ["png", "jpg", "jpeg", "webp", "tiff", "tif"],
     "INF": ["pdf", "xlsx", "xls", "docx", "doc", "html", "dwg"],
     "MEM": ["pdf", "docx", "doc", "xlsx", "dwg"],
+    "REP": ["pdf"],
     "ACT": ["pdf"],
     "CON": ["pdf"],
     "BEP": ["pdf"],
@@ -56,7 +57,7 @@ let isDrawingSignature = false;
 let hasDrawnSignature = false;
 
 // ==============================================================================
-// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v3.2)
+// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v3.3)
 // ==============================================================================
 function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
     let overlay = document.getElementById("globalProgressOverlay");
@@ -85,7 +86,7 @@ function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
                 <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
             </div>
             <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
-            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650 v3.2</small>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650 v3.3</small>
         </div>
     `;
 }
@@ -105,7 +106,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const verifyOtpForm = document.getElementById("verifyOtpForm");
     if (verifyOtpForm) verifyOtpForm.addEventListener("submit", handleValidarTokenOTP);
 
-    // Autovalidación OTP al digitar o pegar el 6.º número (v3.1+)
     const otpCodeInput = document.getElementById("otpCodeInput");
     if (otpCodeInput) {
         otpCodeInput.addEventListener("input", () => {
@@ -154,6 +154,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+            const editorAnotador = document.getElementById("modalAnotadorCaptura");
+            if (editorAnotador && editorAnotador.style.display !== "none") {
+                return; // capturador-anotador.js lo maneja
+            }
+
             const toolsMenu = document.getElementById("ifcToolsDropdownMenu");
             const contextMenu = document.getElementById("ifcContextMenu");
             const guideBar = document.getElementById("ifcContextGuideBar");
@@ -252,7 +257,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Restaurar sesión activa si existe en sessionStorage
     const savedSession = sessionStorage.getItem("cde_innovarqz_user");
     if (savedSession) {
         try {
@@ -267,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==============================================================================
-// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v3.2)
+// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS
 // ==============================================================================
 async function handleSolicitarTokenOTP(e) {
     e.preventDefault();
@@ -392,6 +396,7 @@ function volverASolicitarCorreo() {
 
 function iniciarSesionEnInterfaz(user) {
     currentUser = user;
+    window.currentUser = user;
 
     const userInfo = document.getElementById("userInfo");
     if (userInfo) {
@@ -432,6 +437,7 @@ function cerrarSesionCDE() {
     if (!confirm("¿Confirma cerrar su sesión actual en el CDE?")) return;
     sessionStorage.removeItem("cde_innovarqz_user");
     currentUser = null;
+    window.currentUser = null;
     userPermissions = null;
     activeProjectId = null;
     activeProjectCode = null;
@@ -612,7 +618,7 @@ async function ejecutarFirmaYAprobacionActa(e) {
     if (e) e.preventDefault();
 
     const btnSubmit = document.getElementById("btnConfirmarFirmaActa");
-    if (btnSubmit && btnSubmit.disabled) return; // Bloqueo preventivo contra doble clic
+    if (btnSubmit && btnSubmit.disabled) return;
 
     const asunto = document.getElementById("clientSubject")?.value.trim() || "";
     const observaciones = document.getElementById("clientComments")?.value.trim() || "";
@@ -664,7 +670,6 @@ async function ejecutarFirmaYAprobacionActa(e) {
     };
 
     try {
-        // PASO 1: Compilar y custodiar Certificado de Bitácora Completa + CSV en Drive para obtener URL del QR
         mostrarProgresoCircular(20, "1/2 Compilando Bitácora Completa ISO 19650...");
         const bitacoraPack = await compilarCertificadoBitacoraCompleta({
             proyectoId: activeProjectId,
@@ -696,7 +701,6 @@ async function ejecutarFirmaYAprobacionActa(e) {
 
         const urlCertificadoBitacora = dataBit.url_certificado || "";
 
-        // PASO 2: Generar Acta de Satisfacción con QR apuntando al Certificado de Bitácora en Drive
         if (btnSubmit) btnSubmit.innerText = "2/2 Estampando Acta y Sello QR...";
         mostrarProgresoCircular(75, "2/2 Estampando Rúbrica y Código QR en Acta Formal...");
 
@@ -788,7 +792,6 @@ async function exportarBitacoraManualPDF() {
         const data = await res.json();
 
         mostrarProgresoCircular(95, "Preparando descarga local...");
-        // Descarga inmediata en el navegador del usuario
         const bytesPdf = UtilitiesBase64ToUint8(bitacoraPack.pdfBase64);
         const blobPdf = new Blob([bytesPdf], { type: "application/pdf" });
         const urlBlob = URL.createObjectURL(blobPdf);
@@ -1033,9 +1036,6 @@ function filtrarPorSubcarpeta(sub) {
     loadFiles();
 }
 
-// ==============================================================================
-// FILTRO RÁPIDO EN TABLA DE ENTREGABLES (SIN CONSULTA EXTRA A SUPABASE)
-// ==============================================================================
 function filtrarTablaEntregablesLocal() {
     const input = document.getElementById("filesSearchInput");
     const tbody = document.getElementById("filesTableBody");
@@ -1397,7 +1397,7 @@ async function ejecutarSubidaLoteConsolidada() {
 
         for (let i = 0; i < total; i++) {
             const item = stagedUploadList[i];
-            const pctPaso = Math.round(10 + ((i + 1) / total) * 45); // 10% -> 55%
+            const pctPaso = Math.round(10 + ((i + 1) / total) * 45);
             mostrarProgresoCircular(pctPaso, `Codificando y verificando versiones (${i + 1}/${total}): ${item.isoName}`);
             if (btnSubmit) btnSubmit.innerText = `Codificando (${i + 1}/${total})...`;
 
@@ -1437,7 +1437,7 @@ async function ejecutarSubidaLoteConsolidada() {
 
                 const registrosPrevios = (candidatos || []).filter(reg => {
                     const nom = reg.archivo_nombre || "";
-                    if (nom.includes("_OLD_") || nom.includes("_RETIRED_")) return false;
+                    if (nom.includes("_OLD_") || nom.includes("_RETIRED_") || nom.includes("_REP_")) return false;
                     const baseReg = nom.substring(0, nom.lastIndexOf('.'));
                     const pReg = baseReg.split('_');
                     if (pReg.length < 6) return false;
@@ -1532,14 +1532,30 @@ async function ejecutarSubidaLoteConsolidada() {
 }
 
 // ==============================================================================
-// PUENTE DE OBSERVACIONES Y EVIDENCIAS 3D
+// PUENTE DE OBSERVACIONES Y EVIDENCIAS CON CAPTURADOR-ANOTADOR v3.3
 // ==============================================================================
+async function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const res = reader.result || "";
+            resolve(String(res).split(",")[1] || "");
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
 async function handleEnviarCapturasAlCDE(e) {
     e.preventDefault();
-    if (typeof capturasBandeja === "undefined" || capturasBandeja.length === 0) return;
 
-    const asunto = document.getElementById("capturaAsuntoInput").value.trim();
-    const detalle = document.getElementById("capturaDetalleInput").value.trim();
+    if (typeof capturasGlobales === "undefined" || capturasGlobales.length === 0) {
+        alert("⚠️ No hay capturas en la bandeja para compilar el informe.");
+        return;
+    }
+
+    const asunto = document.getElementById("capturaAsuntoInput")?.value.trim() || "";
+    const detalle = document.getElementById("capturaDetalleInput")?.value.trim() || "";
     const esSubsanacion = document.getElementById("checkEsSubsanacion")?.checked || false;
     const btnSubmit = document.getElementById("btnEnviarCapturasCDE");
 
@@ -1548,22 +1564,31 @@ async function handleEnviarCapturasAlCDE(e) {
         return;
     }
 
-    btnSubmit.disabled = true;
-    btnSubmit.innerText = "Compilando Informe PDF...";
-    mostrarProgresoCircular(35, "Compilando evidencias 3D en PDF ISO 19650...");
+    if (btnSubmit) {
+        btnSubmit.disabled = true;
+        btnSubmit.innerText = "Compilando Informe PDF...";
+    }
+    mostrarProgresoCircular(35, "Compilando evidencias anotadas en PDF ISO 19650 (inmutable)...");
 
     try {
-        const pdfReporteBase64 = await compilarInformePDFCapturas(asunto, detalle, capturasBandeja);
+        const nombreInformeISO = (typeof generarNombreInformeISO === "function")
+            ? generarNombreInformeISO("ZZ", "REP")
+            : `${activeProjectCode || "PRY"}_USER_ZZ_REP_ZZ_S1_${Date.now()}.pdf`;
 
-        mostrarProgresoCircular(75, "Publicando informe en Google Drive y notificando...");
+        const { blob } = await compilarInformePdfCapturas(asunto, detalle, nombreInformeISO);
+        const pdfReporteBase64 = await blobToBase64(blob);
+
+        mostrarProgresoCircular(75, "Publicando informe inmutable en Google Drive y registrando trazabilidad...");
         const payload = {
             accion: "REGISTRAR_OBSERVACION_CAPTURAS",
             proyecto_id: activeProjectId,
             codigo_proyecto: activeProjectCode,
-            rol_usuario: currentUser.cargo,
+            rol_usuario: currentUser?.cargo || "CDE",
+            usuario_nombre: currentUser?.nombre_completo || "Usuario",
+            nombre_archivo: nombreInformeISO,
             asunto: asunto,
             detalle: detalle,
-            capturas_count: capturasBandeja.length,
+            capturas_count: capturasGlobales.length,
             es_subsanacion: esSubsanacion,
             pdf_reporte_base64: pdfReporteBase64
         };
@@ -1575,26 +1600,43 @@ async function handleEnviarCapturasAlCDE(e) {
         });
         const data = await res.json();
 
-        mostrarProgresoCircular(100, "Informe publicado con éxito");
+        mostrarProgresoCircular(100, "Informe inmutable publicado con éxito");
         setTimeout(ocultarProgresoCircular, 250);
 
         if (data.status === "success") {
-            alert("✅ ¡Informe de observación técnica en PDF compilado y publicado con éxito en el CDE!");
-            capturasBandeja.length = 0;
-            if (typeof actualizarBotonBandejaCapturas === "function") actualizarBotonBandejaCapturas();
-            if (typeof cerrarModalCapturasConsolidadas === "function") cerrarModalCapturasConsolidadas();
+            alert(`✅ ¡Informe "${nombreInformeISO}" compilado y publicado como documento inmutable en el CDE!`);
+            document.getElementById("capturaAsuntoInput").value = "";
+            document.getElementById("capturaDetalleInput").value = "";
+            if (document.getElementById("checkEsSubsanacion")) document.getElementById("checkEsSubsanacion").checked = false;
+            if (typeof limpiarBandejaTrasEnvioExitoso === "function") {
+                limpiarBandejaTrasEnvioExitoso();
+            }
             evaluarNotasTecnicasActivas();
             cargarTimelineActividad();
             loadFiles();
         } else {
-            alert("⚠️ " + data.message);
+            alert("⚠️ " + (data.message || "No se pudo publicar el informe."));
         }
     } catch (err) {
         ocultarProgresoCircular();
         alert("Error de comunicación: " + err.message);
     } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerText = "🚀 Publicar en CDE";
+        if (btnSubmit) {
+            btnSubmit.disabled = false;
+            btnSubmit.innerText = "🚀 Publicar en CDE";
+        }
+    }
+}
+
+function abrirRespuestaConSolucionREP(nombreArchivoRef) {
+    const asuntoInput = document.getElementById("capturaAsuntoInput");
+    const chkSub = document.getElementById("checkEsSubsanacion");
+    const chkGroup = document.getElementById("checkSubsanacionGroup");
+    if (asuntoInput) asuntoInput.value = `Subsanación / Respuesta a ${nombreArchivoRef}`;
+    if (chkGroup) chkGroup.style.display = "block";
+    if (chkSub) chkSub.checked = true;
+    if (typeof abrirModalCapturasConsolidadas === "function") {
+        abrirModalCapturasConsolidadas();
     }
 }
 
@@ -1877,7 +1919,6 @@ async function evaluarNotasTecnicasActivas() {
     }
 }
 
-
 function escalarObservacionAOrdenCambio(encodedPayload) {
     try {
         const datos = JSON.parse(decodeURIComponent(encodedPayload));
@@ -1998,6 +2039,7 @@ async function cargarTimelineActividad() {
         else if (eventoNombre.includes("CORRECCION")) { icono = "⚠️"; estiloTexto = "color: #f59e0b;"; }
         else if (eventoNombre.includes("RETIRO")) { icono = "📦"; estiloTexto = "color: #94a3b8;"; }
         else if (eventoNombre.includes("BITACORA")) { icono = "📜"; estiloTexto = "color: #a78bfa;"; }
+        else if (eventoNombre.includes("_REP_")) { icono = "🔒"; estiloTexto = "color: #fbbf24;"; }
 
         let mensajeOriginal = l.drive_file_url || "";
         let asuntoCorto = mensajeOriginal.split(" | Detalle: ")[0];
@@ -2313,6 +2355,11 @@ async function ejecutarPromocionPorLote(estadoOrigen, estadoDestino) {
 }
 
 async function promoverArchivo(nombreArchivo, estadoOrigen, estadoDestino) {
+    if (nombreArchivo.toUpperCase().includes("_REP_")) {
+        alert("🔒 Este informe de observaciones (REP) es inmutable y no puede ser promovido ni modificado.");
+        return;
+    }
+
     let nuevoEstadoISO = (estadoDestino === "02_SHARED") ? "S1" : "A1";
     let nuevoNombreCalculado = recalcularEstadoEnNombre(nombreArchivo, nuevoEstadoISO);
 
@@ -2356,6 +2403,11 @@ async function promoverArchivo(nombreArchivo, estadoOrigen, estadoDestino) {
 }
 
 async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
+    if (nombreArchivo.toUpperCase().includes("_REP_")) {
+        alert("🔒 Este informe de observaciones (REP) es inmutable y no puede enviarse a ARCHIVED.");
+        return;
+    }
+
     const motivo = prompt(`¿Confirma retirar y mover a ARCHIVED el entregable "${nombreArchivo}"?\n\nEscriba el motivo técnico del retiro (obligatorio):`);
     if (!motivo || motivo.trim() === "") {
         alert("⚠️ Es obligatorio registrar una justificación técnica para enviar un documento a ARCHIVED.");
@@ -2399,7 +2451,7 @@ async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
 }
 
 // ==============================================================================
-// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v3.2)
+// RENDERIZADO DE ENTREGABLES + INMUTABILIDAD REP (v3.3)
 // ==============================================================================
 function actualizarContadoresPestanas(files) {
     const sets = {
@@ -2546,11 +2598,11 @@ async function loadFiles() {
             } else if (activeTab === "02_SHARED") {
                 if (activeSubfolder === "01_Modelos_3D") return tipoISO === "M3" || (!tipoISO && (nameUpper.endsWith(".IFC") || nameUpper.endsWith(".RVT")));
                 if (activeSubfolder === "02_Planos_Coordinados") return tipoISO === "PL" || tipoISO === "DR" || (!tipoISO && (nameUpper.endsWith(".DWG") || nameUpper.endsWith(".DXF")));
-                if (activeSubfolder === "03_Informes_Interferencias") return tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || (!tipoISO && !nameUpper.endsWith(".IFC") && !nameUpper.endsWith(".RVT") && !nameUpper.endsWith(".DWG"));
+                if (activeSubfolder === "03_Informes_Interferencias") return tipoISO === "REP" || tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || (!tipoISO && !nameUpper.endsWith(".IFC") && !nameUpper.endsWith(".RVT") && !nameUpper.endsWith(".DWG"));
             } else if (activeTab === "03_PUBLISHED") {
                 if (activeSubfolder === "01_Modelos_Aprobados") return tipoISO === "M3" || (!tipoISO && (nameUpper.endsWith(".IFC") || nameUpper.endsWith(".RVT")));
                 if (activeSubfolder === "02_Planos_Contractuales") return tipoISO === "PL" || tipoISO === "DR" || (!tipoISO && (nameUpper.endsWith(".DWG") || nameUpper.endsWith(".DXF")));
-                if (activeSubfolder === "03_Actas_y_Memorias") return tipoISO === "ACT" || tipoISO === "CON" || tipoISO === "BEP" || tipoISO === "OC" || tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || nameUpper.includes("ACTA");
+                if (activeSubfolder === "03_Actas_y_Memorias") return tipoISO === "REP" || tipoISO === "ACT" || tipoISO === "CON" || tipoISO === "BEP" || tipoISO === "OC" || tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || nameUpper.includes("ACTA");
             }
             return true;
         });
@@ -2573,6 +2625,12 @@ async function loadFiles() {
         currentUser.cargo.includes("BIM Manager") ||
         currentUser.cargo.includes("Director General")
     );
+    const esModeladorOSuperAdmin = currentUser && (
+        currentUser.cargo.includes("MODELADOR") ||
+        currentUser.cargo.includes("SUPER_ADMIN") ||
+        currentUser.cargo.includes("BIM Manager") ||
+        currentUser.cargo.includes("Director General")
+    );
     const permiteLote = currentUser && currentUser.cargo !== "CLIENTE" && (
         activeTab === "01_WIP" ||
         activeTab === "02_SHARED" ||
@@ -2591,6 +2649,8 @@ async function loadFiles() {
         const nombreCompleto = f.archivo_nombre || "";
         const parts = nombreCompleto.split("_");
         const esValidoISO = parts.length >= 6;
+        const tipoISO = esValidoISO ? parts[3].toUpperCase() : "";
+        const esInformeInmutable = (tipoISO === "REP") || nombreCompleto.toUpperCase().includes("_REP_");
         const esHistorico = activeTab === "04_ARCHIVED" || nombreCompleto.includes("_RETIRED_") || nombreCompleto.includes("_OLD_");
         const disciplina = esValidoISO ? parts[4] : (esHistorico ? "HISTÓRICO" : "SIN_FORMATO");
         const estadoISO = esValidoISO
@@ -2618,8 +2678,9 @@ async function loadFiles() {
             return;
         }
 
-        let celdaCheckbox = `<td style="width:36px; text-align:center;">—</td>`;
-        if (permiteLote) {
+        // Documentos REP: inmutables, sin checkbox de lote, sin Promover ni Archivar
+        let celdaCheckbox = `<td style="width:36px; text-align:center;">${esInformeInmutable ? '🔒' : '—'}</td>`;
+        if (permiteLote && !esInformeInmutable) {
             celdaCheckbox = `
                 <td style="width:36px; text-align:center;">
                     <input 
@@ -2638,8 +2699,23 @@ async function loadFiles() {
 
         let botonPromocion = "";
         let botonArchivar = "";
+        let botonesRespuestaRep = "";
 
-        if (currentUser && currentUser.cargo !== "CLIENTE") {
+        if (esInformeInmutable) {
+            if (esModeladorOSuperAdmin) {
+                botonesRespuestaRep += `<button class="btn-secondary" style="font-size:0.72rem; padding:0.25rem 0.5rem; border-color:#10b981; color:#10b981;" onclick="abrirRespuestaConSolucionREP('${nombreCompleto}')" title="Emitir nuevo informe PDF con captura de la solución">📸 Responder</button>`;
+            }
+            if (esAdminLote) {
+                const payloadEscalar = encodeURIComponent(JSON.stringify({
+                    logId: f.id,
+                    asunto: `Escalamiento desde ${nombreCompleto}`,
+                    detalle: `Informe de observaciones inmutable (${nombreCompleto})`,
+                    enlaceReporte: f.drive_file_url || "",
+                    fecha: fechaUltimaModificacion
+                }));
+                botonesRespuestaRep += ` <button class="btn-secondary" style="font-size:0.72rem; padding:0.25rem 0.5rem; border-color:#d97706; color:#fbbf24;" onclick="escalarObservacionAOrdenCambio('${payloadEscalar}')" title="Escalar este requerimiento a Orden de Cambio">⚠️ OC</button>`;
+            }
+        } else if (currentUser && currentUser.cargo !== "CLIENTE") {
             if (activeTab === "01_WIP" && (currentUser.cargo.includes("MODELADOR") || currentUser.cargo.includes("SUPER_ADMIN") || currentUser.cargo.includes("BIM Manager"))) {
                 botonPromocion = `<button class="btn-secondary" style="font-size:0.75rem; padding:0.25rem 0.5rem;" onclick="promoverArchivo('${nombreCompleto}', '01_WIP', '02_SHARED')">Promover a SHARED</button>`;
             } else if (activeTab === "02_SHARED" && (currentUser.cargo.includes("REVISOR") || currentUser.cargo.includes("SUPER_ADMIN") || currentUser.cargo.includes("BIM Manager"))) {
@@ -2655,7 +2731,7 @@ async function loadFiles() {
             tbody.innerHTML += `
                 <tr>
                     ${celdaCheckbox}
-                    <td style="font-size:0.85rem;">${nombreCompleto}</td>
+                    <td style="font-size:0.85rem;">${nombreCompleto} ${esInformeInmutable ? '<span class="badge" style="background:#d97706; color:#fff; margin-left:4px;">Inmutable</span>' : ''}</td>
                     <td><strong>${disciplina}</strong></td>
                     <td><span class="badge">${estadoISO}</span></td>
                     <td><small style="color:var(--text-muted); font-size:0.75rem;">${fechaUltimaModificacion}</small></td>
@@ -2664,6 +2740,7 @@ async function loadFiles() {
                         <a href="${f.drive_file_url}" target="_blank" class="btn-primary" style="text-decoration:none; font-size: 0.75rem; padding: 0.25rem 0.5rem;">Descargar</a>
                         ${botonPromocion}
                         ${botonArchivar}
+                        ${botonesRespuestaRep}
                     </td>
                 </tr>
             `;
@@ -2686,7 +2763,7 @@ async function loadFiles() {
 }
 
 // ==============================================================================
-// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.2)
+// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS
 // ==============================================================================
 let wizardCurrentStep = 1;
 let wizardTidpRows = [];
@@ -2779,7 +2856,6 @@ const PLANTILLAS_BEP_PRESETS = {
     }
 };
 
-// Exposición global para reutilizar las mismas plantillas en el editor BEP/TIDP (v3.2)
 window.PLANTILLAS_BEP_PRESETS = PLANTILLAS_BEP_PRESETS;
 
 function sumarDiasIsoFecha(fechaBaseStr, dias) {
@@ -3128,7 +3204,6 @@ async function prepareAndOpenProjectModal() {
         inputFechaIni.value = new Date().toISOString().split("T")[0];
     }
 
-    // Precargar titular directivo en el Paso 4
     wizardTeamList = [];
     if (currentUser) {
         wizardTeamList.push({
@@ -3205,7 +3280,6 @@ async function handleCreateProject(e) {
     if (btnSubmit) btnSubmit.disabled = true;
 
     try {
-        // 1. Crear carpeta física en Google Drive y registro base en Supabase
         mostrarProgresoCircular(20, `1/4 Creando estructura ISO 19650 en Drive para ${codigo}...`);
         const payload = {
             accion: "CREAR_PROYECTO",
@@ -3225,7 +3299,6 @@ async function handleCreateProject(e) {
             throw new Error(responseData.message || "Error al crear estructura en Drive.");
         }
 
-        // Obtener el proyecto recién creado en Supabase para enlazar IDs
         const { data: proyectoRow, error: errProy } = await supabaseClient
             .from("proyectos")
             .select("*")
@@ -3238,7 +3311,6 @@ async function handleCreateProject(e) {
 
         const proyectoId = proyectoRow.id;
 
-        // 2. Guardar parámetros técnicos del BEP en project_bep
         mostrarProgresoCircular(42, "2/4 Guardando parámetros del Plan de Ejecución BIM (BEP)...");
         const nivelesArray = (document.getElementById("bepNiveles")?.value || "ZZ, 01, RF")
             .split(",")
@@ -3261,7 +3333,6 @@ async function handleCreateProject(e) {
 
         await supabaseClient.from("project_bep").upsert([bepData], { onConflict: "proyecto_id" });
 
-        // 3. Guardar hitos activos del cronograma TIDP en project_milestones
         mostrarProgresoCircular(60, "3/4 Configurando cronograma de hitos (TIDP)...");
         const hitosActivos = wizardTidpRows.filter(h => h.activo && h.raiz_iso_esperada && h.fecha_pactada);
         if (hitosActivos.length > 0) {
@@ -3282,11 +3353,9 @@ async function handleCreateProject(e) {
             await supabaseClient.from("project_milestones").insert(filasMilestones);
         }
 
-        // 4. Registrar y vincular equipo y cliente en usuarios + permisos_proyecto
         mostrarProgresoCircular(75, "4/4 Activando accesos OTP y permisos del equipo...");
         await asignarPermisosListaUsuarios(proyectoId, wizardTeamList);
 
-        // 5. Compilar y custodiar PDF oficial del BEP en 03_PUBLISHED / 03_Actas_y_Memorias
         const generarPdfBep = document.getElementById("bepGenerarPdfCheck")?.checked;
         if (generarPdfBep && window.BepGenerator && typeof window.BepGenerator.generarDocumentoBEP === "function") {
             mostrarProgresoCircular(88, "Compilando PDF oficial del BEP en 03_PUBLISHED...");
@@ -3346,7 +3415,6 @@ async function handleCreateProject(e) {
         alert(`✅ ¡Proyecto "${proyectoRow.nombre}" creado con éxito!\n• BEP y Cronograma TIDP configurados.\n• ${wizardTeamList.length} participante(s) habilitados con acceso OTP.`);
         await loadProjects();
 
-        // Seleccionar automáticamente el nuevo proyecto recién creado
         const selectProy = document.getElementById("projectSelect");
         if (selectProy) {
             selectProy.value = proyectoId;
@@ -3374,7 +3442,7 @@ function closeProjectModal(triggerHistory = true) {
 }
 
 // ==============================================================================
-// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.2)
+// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO
 // ==============================================================================
 async function abrirModalEquipoProyecto() {
     if (!activeProjectId) {
