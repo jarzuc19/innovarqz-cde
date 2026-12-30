@@ -1,6 +1,6 @@
 // ==============================================================================
 // MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.2
-// Federación Multi-Modelo IFC, Materiales PBR, Psets y Clash Detection Configurable
+// Federación Multi-Modelo IFC, Materiales PBR con Texturas Procedurales, Psets y Clash Detection
 // ==============================================================================
 let ifcGlobalListenersConfigured = false;
 let ifcScene = null;
@@ -19,12 +19,20 @@ let ifcModelBounds = { center: new THREE.Vector3(), size: new THREE.Vector3(), m
 const ifcFederatedModels = [];
 let currentLoadedModelID = null;
 
-// Iluminación y Calidad Visual PBR v3.2
+// Iluminación, Entorno IBL y Calidad Visual PBR v3.2
 let ifcPbrHighQuality = true;
 let ifcDaylightMode = false;
 let ifcSunLight = null;
 let ifcHemiLight = null;
 let ifcFillLight = null;
+let ifcEnvMapTexture = null;
+
+// Cachés PBR y materiales reutilizables v3.2
+const ifcProceduralTexturesCache = new Map();
+const ifcMaterialCache = new Map();
+let ifcHighlightSelectMaterial = null;
+let ifcClashMaterialA = null;
+let ifcClashMaterialB = null;
 
 let ifcBuildingStoreys = [];
 const ifcCategoriesMap = {};
@@ -95,34 +103,243 @@ function detectarDisciplinaDesdeNombreISO(fileName) {
     return "ARQ";
 }
 
-function crearMaterialPBRCalibrado(col, categoriaKey) {
+// ==============================================================================
+// MOTOR PBR v3.2: BOX-UV + TEXTURAS PROCEDURALES + ENTORNO IBL (PMREM)
+// ==============================================================================
+function crearEntornoEstudioPBR(renderer) {
+    if (ifcEnvMapTexture) return ifcEnvMapTexture;
+    if (!renderer || typeof THREE.PMREMGenerator === "undefined") return null;
+
+    try {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(ifcDaylightMode ? 0xdbeafe : 0x334155);
+
+        const skyGeo = new THREE.SphereGeometry(20, 16, 12);
+        const skyMat = new THREE.MeshBasicMaterial({
+            color: ifcDaylightMode ? 0xe0f2fe : 0x94a3b8,
+            side: THREE.BackSide
+        });
+        envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        const topLightGeo = new THREE.PlaneGeometry(18, 18);
+        const topLightMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        const topPanel = new THREE.Mesh(topLightGeo, topLightMat);
+        topPanel.position.set(0, 12, 0);
+        topPanel.rotation.x = Math.PI / 2;
+        envScene.add(topPanel);
+
+        const sideWarm = new THREE.Mesh(
+            new THREE.PlaneGeometry(14, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfff7ed, side: THREE.DoubleSide })
+        );
+        sideWarm.position.set(14, 5, 8);
+        sideWarm.lookAt(0, 0, 0);
+        envScene.add(sideWarm);
+
+        const sideCool = new THREE.Mesh(
+            new THREE.PlaneGeometry(14, 10),
+            new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide })
+        );
+        sideCool.position.set(-14, 4, -8);
+        sideCool.lookAt(0, 0, 0);
+        envScene.add(sideCool);
+
+        const rt = pmrem.fromScene(envScene, 0.04);
+        ifcEnvMapTexture = rt.texture;
+
+        skyGeo.dispose(); skyMat.dispose();
+        topLightGeo.dispose(); topLightMat.dispose();
+        pmrem.dispose();
+
+        return ifcEnvMapTexture;
+    } catch (e) {
+        console.warn("No se pudo generar el mapa de entorno PMREM:", e);
+        return null;
+    }
+}
+
+function generarBoxUVs(geometry, escalaMetros = 2.0) {
+    const pos = geometry.getAttribute("position");
+    const norm = geometry.getAttribute("normal");
+    if (!pos || !norm) return;
+
+    const uvs = new Float32Array(pos.count * 2);
+    const invScale = 1.0 / (escalaMetros || 2.0);
+
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const nx = Math.abs(norm.getX(i));
+        const ny = Math.abs(norm.getY(i));
+        const nz = Math.abs(norm.getZ(i));
+
+        if (ny >= nx && ny >= nz) {
+            uvs[i * 2] = x * invScale;
+            uvs[i * 2 + 1] = z * invScale;
+        } else if (nx >= ny && nx >= nz) {
+            uvs[i * 2] = z * invScale;
+            uvs[i * 2 + 1] = y * invScale;
+        } else {
+            uvs[i * 2] = x * invScale;
+            uvs[i * 2 + 1] = y * invScale;
+        }
+    }
+
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+}
+
+function obtenerTexturasProcedurales(perfil) {
+    if (ifcProceduralTexturesCache.has(perfil)) {
+        return ifcProceduralTexturesCache.get(perfil);
+    }
+
+    const size = 256;
+    const canvasBump = document.createElement("canvas");
+    canvasBump.width = size;
+    canvasBump.height = size;
+    const ctx = canvasBump.getContext("2d");
+
+    // Base neutra gris
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, size, size);
+
+    if (perfil === "CONCRETE") {
+        for (let i = 0; i < 4500; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const v = 105 + Math.floor(Math.random() * 55);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
+        }
+        // Sutiles marcas de formaleta
+        ctx.strokeStyle = "rgba(65,65,65,0.28)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(0, 0, size, size / 2);
+        ctx.strokeRect(0, size / 2, size, size / 2);
+    } else if (perfil === "BRICK") {
+        ctx.fillStyle = "#525252";
+        ctx.fillRect(0, 0, size, size);
+        const rows = 8;
+        const cols = 4;
+        const rh = size / rows;
+        const cw = size / cols;
+        for (let r = 0; r < rows; r++) {
+            const offset = (r % 2 === 0) ? 0 : cw / 2;
+            for (let c = -1; c <= cols; c++) {
+                const v = 155 + Math.floor(Math.random() * 35);
+                ctx.fillStyle = `rgb(${v},${v},${v})`;
+                ctx.fillRect(c * cw + offset + 3, r * rh + 3, cw - 6, rh - 6);
+            }
+        }
+    } else if (perfil === "WOOD") {
+        for (let y = 0; y < size; y++) {
+            const wave = Math.sin(y * 0.14) * 14 + Math.sin(y * 0.43) * 6;
+            const v = Math.max(85, Math.min(185, 130 + Math.round(wave)));
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(0, y, size, 1);
+        }
+        ctx.fillStyle = "rgba(70,70,70,0.35)";
+        ctx.fillRect(0, 0, size, 2);
+        ctx.fillRect(0, size / 2, size, 2);
+    } else if (perfil === "TILE") {
+        ctx.fillStyle = "#626262";
+        ctx.fillRect(0, 0, size, size);
+        const step = size / 4;
+        for (let x = 0; x < 4; x++) {
+            for (let y = 0; y < 4; y++) {
+                const v = 165 + Math.floor(Math.random() * 20);
+                ctx.fillStyle = `rgb(${v},${v},${v})`;
+                ctx.fillRect(x * step + 2, y * step + 2, step - 4, step - 4);
+            }
+        }
+    } else if (perfil === "METAL") {
+        for (let y = 0; y < size; y += 2) {
+            const v = 115 + Math.floor(Math.random() * 28);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(0, y, size, 1);
+        }
+    } else if (perfil === "GRASS") {
+        for (let i = 0; i < 5500; i++) {
+            const x = Math.random() * size;
+            const y = Math.random() * size;
+            const v = 80 + Math.floor(Math.random() * 110);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(x, y, 2, 4);
+        }
+    } else {
+        ifcProceduralTexturesCache.set(perfil, null);
+        return null;
+    }
+
+    const bumpTex = new THREE.CanvasTexture(canvasBump);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.anisotropy = 4;
+
+    const pack = { bumpMap: bumpTex };
+    ifcProceduralTexturesCache.set(perfil, pack);
+    return pack;
+}
+
+function detectarPerfilMaterialPBR(categoriaKey, hintTexto, transparent) {
+    const t = String(hintTexto || "").toLowerCase();
+
+    if (transparent || t.includes("vidr") || t.includes("glass") || t.includes("cristal") || t.includes("glaz") || categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
+        return { perfil: "GLASS", roughness: 0.08, metalness: 0.18, bumpScale: 0.0, envMapIntensity: 1.35 };
+    }
+    if (t.includes("agua") || t.includes("water") || t.includes("piscin")) {
+        return { perfil: "WATER", roughness: 0.06, metalness: 0.12, bumpScale: 0.0, envMapIntensity: 1.3 };
+    }
+    if (t.includes("ladrill") || t.includes("brick") || t.includes("bloqu") || t.includes("mampost")) {
+        return { perfil: "BRICK", roughness: 0.86, metalness: 0.02, bumpScale: 0.045, envMapIntensity: 0.55 };
+    }
+    if (t.includes("mader") || t.includes("wood") || t.includes("timber") || t.includes("roble") || t.includes("pino") || t.includes("cedro") || categoriaKey === "DOOR") {
+        return { perfil: "WOOD", roughness: 0.62, metalness: 0.03, bumpScale: 0.022, envMapIntensity: 0.65 };
+    }
+    if (t.includes("acer") || t.includes("steel") || t.includes("alumin") || t.includes("iron") || t.includes("metal") || t.includes("cobre") || ["FLOWSEGMENT", "PIPESEGMENT", "DUCTSEGMENT", "FLOWFITTING", "RAILING", "PLATE", "MEMBER"].includes(categoriaKey)) {
+        return { perfil: "METAL", roughness: 0.30, metalness: 0.58, bumpScale: 0.012, envMapIntensity: 1.15 };
+    }
+    if (t.includes("ceram") || t.includes("porcelan") || t.includes("baldosa") || t.includes("tile") || t.includes("enchap")) {
+        return { perfil: "TILE", roughness: 0.38, metalness: 0.05, bumpScale: 0.025, envMapIntensity: 0.85 };
+    }
+    if (t.includes("cesped") || t.includes("césped") || t.includes("pasto") || t.includes("grass") || t.includes("jardin") || categoriaKey === "SITE") {
+        return { perfil: "GRASS", roughness: 0.92, metalness: 0.01, bumpScale: 0.038, envMapIntensity: 0.45 };
+    }
+    if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE", "PILE"].includes(categoriaKey) || t.includes("concret") || t.includes("hormig") || t.includes("cement")) {
+        return { perfil: "CONCRETE", roughness: 0.82, metalness: 0.03, bumpScale: 0.026, envMapIntensity: 0.60 };
+    }
+    if (["ROOF", "COVERING"].includes(categoriaKey)) {
+        return { perfil: "ROOF", roughness: 0.62, metalness: 0.06, bumpScale: 0.015, envMapIntensity: 0.65 };
+    }
+    return { perfil: "DEFAULT", roughness: 0.68, metalness: 0.05, bumpScale: 0.0, envMapIntensity: 0.65 };
+}
+
+function crearMaterialPBRCalibrado(col, categoriaKey, hintTexto = "") {
     const baseColor = new THREE.Color(col.x, col.y, col.z);
     const opacity = (col.w !== undefined && col.w !== null) ? col.w : 1.0;
     const transparent = opacity < 0.98;
+    const cfg = detectarPerfilMaterialPBR(categoriaKey, hintTexto, transparent);
 
-    let roughness = 0.68;
-    let metalness = 0.05;
-
-    if (transparent || categoriaKey === "WINDOW" || categoriaKey === "CURTAINWALL") {
-        roughness = 0.12;
-        metalness = 0.15;
-    } else if (["FLOWSEGMENT", "PIPESEGMENT", "DUCTSEGMENT", "FLOWFITTING", "RAILING", "PLATE", "MEMBER"].includes(categoriaKey)) {
-        roughness = 0.35;
-        metalness = 0.40;
-    } else if (["COLUMN", "BEAM", "SLAB", "FOOTING", "WALL", "WALLSTANDARDCASE", "SITE"].includes(categoriaKey)) {
-        roughness = 0.80;
-        metalness = 0.03;
-    } else if (["ROOF", "COVERING"].includes(categoriaKey)) {
-        roughness = 0.60;
-        metalness = 0.06;
+    const cacheKey = `${baseColor.getHexString()}|${opacity.toFixed(2)}|${cfg.perfil}|${ifcPbrHighQuality ? 'H' : 'L'}`;
+    if (ifcMaterialCache.has(cacheKey)) {
+        return ifcMaterialCache.get(cacheKey);
     }
+
+    const texPack = (ifcPbrHighQuality && cfg.bumpScale > 0) ? obtenerTexturasProcedurales(cfg.perfil) : null;
 
     const mat = new THREE.MeshStandardMaterial({
         color: baseColor,
         opacity: opacity,
         transparent: transparent,
-        roughness: roughness,
-        metalness: metalness,
+        roughness: cfg.roughness,
+        metalness: cfg.metalness,
+        envMapIntensity: cfg.envMapIntensity,
+        bumpMap: texPack ? texPack.bumpMap : null,
+        bumpScale: texPack ? cfg.bumpScale : 0,
         side: THREE.DoubleSide,
         depthWrite: !transparent,
         clippingPlanes: [ifcClippingPlane],
@@ -131,8 +348,54 @@ function crearMaterialPBRCalibrado(col, categoriaKey) {
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1
     });
-    mat.userData = { origOpacity: opacity, origTransparent: transparent };
+    mat.userData = {
+        origOpacity: opacity,
+        origTransparent: transparent,
+        pbrPerfil: cfg.perfil,
+        origBumpMap: (cfg.bumpScale > 0) ? (obtenerTexturasProcedurales(cfg.perfil)?.bumpMap || null) : null,
+        origBumpScale: cfg.bumpScale
+    };
+
+    ifcMaterialCache.set(cacheKey, mat);
     return mat;
+}
+
+function obtenerMaterialesResaltadoReutilizables() {
+    if (!ifcHighlightSelectMaterial) {
+        ifcHighlightSelectMaterial = new THREE.MeshStandardMaterial({
+            color: 0xd97706,
+            roughness: 0.22,
+            metalness: 0.12,
+            side: THREE.DoubleSide,
+            clippingPlanes: [ifcClippingPlane]
+        });
+    } else {
+        ifcHighlightSelectMaterial.clippingPlanes = [ifcClippingPlane];
+    }
+
+    if (!ifcClashMaterialA) {
+        ifcClashMaterialA = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            roughness: 0.25,
+            metalness: 0.1,
+            side: THREE.DoubleSide,
+            clippingPlanes: [ifcClippingPlane]
+        });
+    } else {
+        ifcClashMaterialA.clippingPlanes = [ifcClippingPlane];
+    }
+
+    if (!ifcClashMaterialB) {
+        ifcClashMaterialB = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            roughness: 0.25,
+            metalness: 0.1,
+            side: THREE.DoubleSide,
+            clippingPlanes: [ifcClippingPlane]
+        });
+    } else {
+        ifcClashMaterialB.clippingPlanes = [ifcClippingPlane];
+    }
 }
 
 let ifcClippingPlane = null;
@@ -205,6 +468,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcEdgesList.length = 0;
     ifcFederatedModels.length = 0;
     ifcBuildingStoreys = [];
+    ifcMaterialCache.clear();
     lastClickedMesh = null;
     walkLastKnownPosition = null;
     wasWalkingBeforeMeasure = false;
@@ -231,7 +495,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     const height = container.clientHeight || 550;
 
     ifcScene = new THREE.Scene();
-    ifcScene.background = new THREE.Color(0x162032);
+    ifcScene.background = new THREE.Color(ifcDaylightMode ? 0xdbe4ee : 0x162032);
 
     ifcCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 3000);
     ifcCamera.position.set(35, 25, 35);
@@ -246,6 +510,10 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
     ifcRenderer.localClippingEnabled = true;
     container.insertBefore(ifcRenderer.domElement, container.firstChild);
+
+    // Entorno IBL para reflejos realistas en vidrio y metales
+    const envTex = crearEntornoEstudioPBR(ifcRenderer);
+    if (envTex) ifcScene.environment = envTex;
 
     ifcControls = new THREE.OrbitControls(ifcCamera, ifcRenderer.domElement);
     ifcControls.enableDamping = true;
@@ -285,6 +553,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     ifcScene.add(ifcMasterGroup);
 
     ifcClippingPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+    obtenerMaterialesResaltadoReutilizables();
 
     raycaster = new THREE.Raycaster();
     mousePointer = new THREE.Vector2();
@@ -533,7 +802,7 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
     const edgeLineMaterial = new THREE.LineBasicMaterial({
         color: 0x334155,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.36,
         clippingPlanes: [ifcClippingPlane]
     });
 
@@ -542,10 +811,16 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
         const realElementExpressID = flatMesh.expressID;
 
         let rawClass = "OTHER";
+        let hintMaterialTexto = "";
         try {
             const lineaData = ifcApiInstance.GetLine(modelID, realElementExpressID);
             if (lineaData && lineaData.__proto__ && lineaData.__proto__.constructor) {
                 rawClass = String(lineaData.__proto__.constructor.name).toUpperCase();
+            }
+            if (lineaData) {
+                const nom = lineaData.Name?.value || "";
+                const objType = lineaData.ObjectType?.value || "";
+                hintMaterialTexto = `${nom} ${objType}`;
             }
         } catch (errParse) {}
 
@@ -580,9 +855,10 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
             bufferGeometry.setAttribute('position', new THREE.BufferAttribute(posFloats, 3));
             bufferGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
             bufferGeometry.computeVertexNormals();
+            generarBoxUVs(bufferGeometry, 2.0);
 
             const col = placedGeometry.color;
-            const material = crearMaterialPBRCalibrado(col, categoriaKey);
+            const material = crearMaterialPBRCalibrado(col, categoriaKey, hintMaterialTexto);
 
             const mesh = new THREE.Mesh(bufferGeometry, material);
             const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
@@ -620,7 +896,6 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
 
     notify(92, "Alineando coordenadas y actualizando entorno federado...");
 
-    // Calcular offset global compartido a partir del primer modelo cargado
     if (!ifcGlobalOffset) {
         const boxInicial = new THREE.Box3().setFromObject(subGroup);
         const centerInicial = boxInicial.getCenter(new THREE.Vector3());
@@ -646,7 +921,6 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
     renderizarListaModelosFederados();
     renderizarTogglesCategoriasBIM();
 
-    // Si el usuario tiene activado ocultar estructura en ARQ, aplicarlo también al nuevo modelo
     const chkDup = document.getElementById("chkOcultarEstEnArq");
     if (chkDup && chkDup.checked) {
         alternarEstructuraEnArqIFC(true);
@@ -782,7 +1056,7 @@ function renderizarListaModelosFederados() {
     }
 
     let html = "";
-    ifcFederatedModels.forEach((m, idx) => {
+    ifcFederatedModels.forEach((m) => {
         const btnRemove = ifcFederatedModels.length > 1
             ? `<button type="button" class="btn-fed-ctrl" style="color:#fca5a5; border-color:#ef4444; flex:0 0 26px;" onclick="removerModeloFederadoIFC(${m.modelID})" title="Quitar de la escena">✕</button>`
             : "";
@@ -874,7 +1148,6 @@ function removerModeloFederadoIFC(modelID) {
         });
 
         if (mesh.geometry) mesh.geometry.dispose();
-        if (mesh.material) mesh.material.dispose();
     });
 
     mod.edges.forEach(edge => {
@@ -924,15 +1197,12 @@ function cerrarPanelFederacionIFC() {
     cerrarHerramientaDeBandeja("ifcFederationCard");
 }
 
-
-
 function alternarPanelSolarIFC() {
     const card = document.getElementById("ifcSolarCard");
     if (!card) return;
     if (card.style.display === "block") {
         cerrarPanelSolarIFC();
     } else {
-        // Garantizar que las sombras PBR estén activas para visualizar el estudio solar
         if (!ifcPbrHighQuality) alternarCalidadVisualPBR();
         abrirHerramientaEnBandeja("ifcSolarCard");
         actualizarPosicionSolarIFC();
@@ -967,10 +1237,8 @@ function actualizarPosicionSolarIFC() {
     if (lblAz) lblAz.innerText = `${Math.round(azimutDeg)}° (${obtenerCardinalDesdeGrados(azimutDeg)})`;
     if (lblHr) lblHr.innerText = formatearHoraSolar(hora);
 
-    // Trayectoria solar: 06:00 (salida, elevación baja) -> 12:00 (cenit alto) -> 18:00 (ocaso, elevación baja)
-    const progresoDia = (hora - 6) / 12; // 0.0 a 1.0
+    const progresoDia = (hora - 6) / 12;
     const elevacionRad = Math.max(0.08, Math.sin(progresoDia * Math.PI) * (Math.PI * 0.44));
-    // Recorrido este-oeste girado según el azimut de orientación del lote
     const arcoHorizontalRad = ((azimutDeg - 90) + progresoDia * 180) * (Math.PI / 180);
 
     const radio = Math.max(ifcModelBounds.maxDim || 35, 35) * 2.2;
@@ -987,7 +1255,6 @@ function actualizarPosicionSolarIFC() {
     ifcSunLight.target.position.set(cx, cy, cz);
     ifcSunLight.target.updateMatrixWorld();
 
-    // Temperatura de color e intensidad según altura solar (cálido en amanecer/atardecer, neutro al mediodía)
     const factorCenit = Math.sin(progresoDia * Math.PI);
     ifcSunLight.color.setHSL(0.08 + factorCenit * 0.04, 0.75 - factorCenit * 0.55, 0.68 + factorCenit * 0.25);
     ifcSunLight.intensity = 0.45 + factorCenit * 0.42;
@@ -1035,11 +1302,17 @@ function alternarCalidadVisualPBR() {
     if (ifcSunLight) {
         ifcSunLight.castShadow = ifcPbrHighQuality;
     }
+    ifcMaterialCache.forEach(mat => {
+        if (mat.userData && mat.userData.origBumpMap) {
+            mat.bumpMap = ifcPbrHighQuality ? mat.userData.origBumpMap : null;
+            mat.bumpScale = ifcPbrHighQuality ? mat.userData.origBumpScale : 0;
+            mat.needsUpdate = true;
+        }
+    });
     ifcMeshesList.forEach(m => {
         if (m && m.material) {
             m.castShadow = ifcPbrHighQuality && !m.material.transparent;
             m.receiveShadow = ifcPbrHighQuality;
-            m.material.needsUpdate = true;
         }
     });
 }
@@ -1067,7 +1340,6 @@ function limpiarResaltadoClashIFC() {
     });
     clashHighlightedMeshes.clear();
 
-    // Restaurar opacidad normal si se había puesto fantasma automático
     ifcFederatedModels.forEach(m => {
         if (m.ghostMode) alternarModoFantasmaModelo(m.modelID, false);
     });
@@ -1091,7 +1363,6 @@ function ejecutarAnalisisClashIFC() {
     const tolMm = parseFloat(document.getElementById("clashToleranceMmInput")?.value || "12");
     const tolerancia = (isNaN(tolMm) || tolMm < 0 ? 12 : tolMm) / 1000;
 
-    // Precalcular Bounding Boxes mundiales de mallas visibles
     const itemsEvaluables = [];
     ifcFederatedModels.forEach(mod => {
         if (!mod.visible) return;
@@ -1125,13 +1396,12 @@ function ejecutarAnalisisClashIFC() {
                 if (par !== pairFilter && parInv !== pairFilter) continue;
             }
 
-            // Verificar intersección con tolerancia
             const inter = a.box.clone().intersect(b.box);
             if (inter.isEmpty()) continue;
 
             const interSize = inter.getSize(new THREE.Vector3());
             if (interSize.x <= tolerancia || interSize.y <= tolerancia || interSize.z <= tolerancia) {
-                continue; // Solo roce superficial
+                continue;
             }
 
             const volInter = interSize.x * interSize.y * interSize.z;
@@ -1196,30 +1466,16 @@ function enfocarHallazgoClashIFC(idx) {
     if (!clash || !ifcCamera || !ifcControls) return;
 
     limpiarResaltadoClashIFC();
+    obtenerMaterialesResaltadoReutilizables();
 
-    // Poner modelos en modo translúcido para ver el cruce interior con nitidez
     ifcFederatedModels.forEach(m => alternarModoFantasmaModelo(m.modelID, true));
 
-    // Resaltar elementos involucrados en rojo y naranja sólido
     clashHighlightedMeshes.set(clash.itemA.mesh, clash.itemA.mesh.material);
     clashHighlightedMeshes.set(clash.itemB.mesh, clash.itemB.mesh.material);
 
-    clash.itemA.mesh.material = new THREE.MeshStandardMaterial({
-        color: 0xef4444,
-        roughness: 0.25,
-        metalness: 0.1,
-        side: THREE.DoubleSide,
-        clippingPlanes: [ifcClippingPlane]
-    });
-    clash.itemB.mesh.material = new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        roughness: 0.25,
-        metalness: 0.1,
-        side: THREE.DoubleSide,
-        clippingPlanes: [ifcClippingPlane]
-    });
+    clash.itemA.mesh.material = ifcClashMaterialA;
+    clash.itemB.mesh.material = ifcClashMaterialB;
 
-    // Encuadrar cámara cerca del punto de conflicto
     const target = clash.centro.clone();
     ifcControls.target.copy(target);
     ifcCamera.position.set(target.x + 3.2, target.y + 2.2, target.z + 3.2);
@@ -1250,6 +1506,9 @@ function limpiarRecursosIFC(ifcCont) {
         ifcRenderer = null;
     }
     if (ifcCont) ifcCont.style.display = "none";
+
+    ifcMaterialCache.forEach(mat => { try { mat.dispose(); } catch (e) {} });
+    ifcMaterialCache.clear();
 
     if (ifcApiInstance) {
         ifcFederatedModels.forEach(m => {
@@ -2397,19 +2656,13 @@ function onIfcModelClick(event) {
 }
 
 function resaltarElementoIFC(mesh) {
+    obtenerMaterialesResaltadoReutilizables();
     if (highlightedMesh && originalMaterial) {
         highlightedMesh.material = originalMaterial;
     }
     highlightedMesh = mesh;
     originalMaterial = mesh.material;
-
-    mesh.material = new THREE.MeshStandardMaterial({
-        color: 0xd97706,
-        roughness: 0.2,
-        metalness: 0.1,
-        side: THREE.DoubleSide,
-        clippingPlanes: [ifcClippingPlane]
-    });
+    mesh.material = ifcHighlightSelectMaterial;
 }
 
 async function mostrarPropiedadesElementoIFC(userData) {
@@ -2441,7 +2694,6 @@ async function mostrarPropiedadesElementoIFC(userData) {
                 `;
             }
 
-            // Extracción de Property Sets (IfcPropertySet / Psets) en v3.2
             if (typeof ifcApiInstance.properties !== "undefined" && typeof ifcApiInstance.properties.getPropertySets === "function") {
                 const psets = await ifcApiInstance.properties.getPropertySets(userData.modelID, userData.expressID, true);
                 if (psets && psets.length > 0) {
