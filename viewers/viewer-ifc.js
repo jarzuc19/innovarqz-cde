@@ -894,109 +894,120 @@ async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = fa
         USE_FAST_BOOLS: true
     };
 
-    const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
+const modelID = ifcApiInstance.OpenModel(bytesArray, modelSettings);
+    if (modelID === -1) {
+        throw new Error(
+            `No se pudo abrir "${fileName}". El archivo IFC puede estar corrupto, incompleto o tener un esquema incompatible.`
+        );
+    }
     currentLoadedModelID = modelID;
 
-    const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
-    const subGroup = new THREE.Group();
-    const modelMeshes = [];
-    const modelEdges = [];
+    try {
+        const disciplina = detectarDisciplinaDesdeNombreISO(fileName);
+        const subGroup = new THREE.Group();
+        const modelMeshes = [];
+        const modelEdges = [];
 
-    const edgeLineMaterial = new THREE.LineBasicMaterial({
-        color: 0x334155,
-        transparent: true,
-        opacity: 0.36,
-        clippingPlanes: [ifcClippingPlane]
-    });
+        const edgeLineMaterial = new THREE.LineBasicMaterial({
+            color: 0x334155,
+            transparent: true,
+            opacity: 0.36,
+            clippingPlanes: [ifcClippingPlane]
+        });
 
-    ifcApiInstance.StreamAllMeshes(modelID, (flatMesh) => {
-        const placedGeometries = flatMesh.geometries;
-        const realElementExpressID = flatMesh.expressID;
+        ifcApiInstance.StreamAllMeshes(modelID, (flatMesh) => {
+            const placedGeometries = flatMesh.geometries;
+            const realElementExpressID = flatMesh.expressID;
 
-        let rawClass = "OTHER";
-        let hintMaterialTexto = "";
-        try {
-            const lineaData = ifcApiInstance.GetLine(modelID, realElementExpressID);
-            if (lineaData && lineaData.__proto__ && lineaData.__proto__.constructor) {
-                rawClass = String(lineaData.__proto__.constructor.name).toUpperCase();
-            }
-            if (lineaData) {
-                const nom = lineaData.Name?.value || "";
-                const objType = lineaData.ObjectType?.value || "";
-                hintMaterialTexto = `${nom} ${objType}`;
-            }
-        } catch (errParse) {}
+            let rawClass = "OTHER";
+            let hintMaterialTexto = "";
+            try {
+                const lineaData = ifcApiInstance.GetLine(modelID, realElementExpressID);
+                if (lineaData && lineaData.__proto__ && lineaData.__proto__.constructor) {
+                    rawClass = String(lineaData.__proto__.constructor.name).toUpperCase();
+                }
+                if (lineaData) {
+                    const nom = lineaData.Name?.value || "";
+                    const objType = lineaData.ObjectType?.value || "";
+                    hintMaterialTexto = `${nom} ${objType}`;
+                }
+            } catch (errParse) {}
 
-        const metaCat = resolverMetadataCategoriaBIM(rawClass);
-        const categoriaKey = metaCat.key;
+            const metaCat = resolverMetadataCategoriaBIM(rawClass);
+            const categoriaKey = metaCat.key;
 
-        if (!ifcCategoriesMap[categoriaKey]) {
-            ifcCategoriesMap[categoriaKey] = {
-                label: metaCat.label,
-                meshes: [],
-                visible: true
-            };
-        }
-
-        for (let i = 0; i < placedGeometries.size(); i++) {
-            const placedGeometry = placedGeometries.get(i);
-            const meshGeometry = ifcApiInstance.GetGeometry(modelID, placedGeometry.geometryExpressID);
-
-            const verts = ifcApiInstance.GetVertexArray(meshGeometry.GetVertexData(), meshGeometry.GetVertexDataSize());
-            const indices = ifcApiInstance.GetIndexArray(meshGeometry.GetIndexData(), meshGeometry.GetIndexDataSize());
-
-            if (verts.length === 0 || indices.length === 0) continue;
-
-            const bufferGeometry = new THREE.BufferGeometry();
-            const posFloats = new Float32Array(verts.length / 2);
-            for (let j = 0; j < verts.length; j += 6) {
-                posFloats[j / 2]     = verts[j];
-                posFloats[j / 2 + 1] = verts[j + 1];
-                posFloats[j / 2 + 2] = verts[j + 2];
+            if (!ifcCategoriesMap[categoriaKey]) {
+                ifcCategoriesMap[categoriaKey] = {
+                    label: metaCat.label,
+                    meshes: [],
+                    visible: true
+                };
             }
 
-            bufferGeometry.setAttribute('position', new THREE.BufferAttribute(posFloats, 3));
-            bufferGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
-            bufferGeometry.computeVertexNormals();
-            generarBoxUVs(bufferGeometry, 2.0);
+            for (let i = 0; i < placedGeometries.size(); i++) {
+                const placedGeometry = placedGeometries.get(i);
+                const meshGeometry = ifcApiInstance.GetGeometry(modelID, placedGeometry.geometryExpressID);
 
-            const col = placedGeometry.color;
-            const material = crearMaterialPBRCalibrado(col, categoriaKey, hintMaterialTexto);
+                const verts = ifcApiInstance.GetVertexArray(meshGeometry.GetVertexData(), meshGeometry.GetVertexDataSize());
+                const indices = ifcApiInstance.GetIndexArray(meshGeometry.GetIndexData(), meshGeometry.GetIndexDataSize());
 
-            const mesh = new THREE.Mesh(bufferGeometry, material);
-            const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
-            mesh.applyMatrix4(matrix);
-            mesh.castShadow = ifcPbrHighQuality && !material.transparent;
-            mesh.receiveShadow = ifcPbrHighQuality;
+                if (verts.length === 0 || indices.length === 0) continue;
 
-            mesh.userData = {
-                expressID: realElementExpressID,
-                geometryExpressID: placedGeometry.geometryExpressID,
-                modelID: modelID,
-                fileName: fileName,
-                disciplina: disciplina,
-                esPuerta: (categoriaKey === "DOOR"),
-                esLosa: (categoriaKey === "SLAB"),
-                categoriaBIM: categoriaKey
-            };
+                const bufferGeometry = new THREE.BufferGeometry();
+                const posFloats = new Float32Array(verts.length / 2);
+                for (let j = 0; j < verts.length; j += 6) {
+                    posFloats[j / 2]     = verts[j];
+                    posFloats[j / 2 + 1] = verts[j + 1];
+                    posFloats[j / 2 + 2] = verts[j + 2];
+                }
 
-            ifcCategoriesMap[categoriaKey].meshes.push(mesh);
+                bufferGeometry.setAttribute('position', new THREE.BufferAttribute(posFloats, 3));
+                bufferGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
+                bufferGeometry.computeVertexNormals();
+                generarBoxUVs(bufferGeometry, 2.0);
 
-            if (!material.transparent && posFloats.length < 6000) {
-                const edges = new THREE.EdgesGeometry(bufferGeometry, 24);
-                const lineSegments = new THREE.LineSegments(edges, edgeLineMaterial);
-                lineSegments.visible = ifcEdgesVisible;
-                mesh.add(lineSegments);
-                ifcEdgesList.push(lineSegments);
-                modelEdges.push(lineSegments);
+                const col = placedGeometry.color;
+                const material = crearMaterialPBRCalibrado(col, categoriaKey, hintMaterialTexto);
+
+                const mesh = new THREE.Mesh(bufferGeometry, material);
+                const matrix = new THREE.Matrix4().fromArray(placedGeometry.flatTransformation);
+                mesh.applyMatrix4(matrix);
+                mesh.castShadow = ifcPbrHighQuality && !material.transparent;
+                mesh.receiveShadow = ifcPbrHighQuality;
+
+                mesh.userData = {
+                    expressID: realElementExpressID,
+                    geometryExpressID: placedGeometry.geometryExpressID,
+                    modelID: modelID,
+                    fileName: fileName,
+                    disciplina: disciplina,
+                    esPuerta: (categoriaKey === "DOOR"),
+                    esLosa: (categoriaKey === "SLAB"),
+                    categoriaBIM: categoriaKey
+                };
+
+                ifcCategoriesMap[categoriaKey].meshes.push(mesh);
+
+                if (!material.transparent && posFloats.length < 6000) {
+                    const edges = new THREE.EdgesGeometry(bufferGeometry, 24);
+                    const lineSegments = new THREE.LineSegments(edges, edgeLineMaterial);
+                    lineSegments.visible = ifcEdgesVisible;
+                    mesh.add(lineSegments);
+                    ifcEdgesList.push(lineSegments);
+                    modelEdges.push(lineSegments);
+                }
+
+                subGroup.add(mesh);
+                ifcMeshesList.push(mesh);
+                modelMeshes.push(mesh);
             }
-
-            subGroup.add(mesh);
-            ifcMeshesList.push(mesh);
-            modelMeshes.push(mesh);
-        }
-    });
-
+        });
+    } catch (err) {
+        try { ifcApiInstance.CloseModel(modelID); } catch (e) {}
+        if (currentLoadedModelID === modelID) currentLoadedModelID = null;
+        throw err;
+    }
+    
     notify(92, "Alineando coordenadas y actualizando entorno federado...");
 
     if (!ifcGlobalOffset) {
