@@ -1,7 +1,8 @@
 // ==============================================================================
-// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.0
-// Federación Multi-Modelo IFC, Materiales PBR, Modo Translúcido y Clash Detection
+// MOTOR BIM OPEN SOURCE 3D (THREE.JS + WEB-IFC v0.0.78) — INNOVARQZ CDE v3.2
+// Federación Multi-Modelo IFC, Materiales PBR, Psets y Clash Detection Configurable
 // ==============================================================================
+let ifcGlobalListenersConfigured = false;
 let ifcScene = null;
 let ifcRenderer = null;
 let ifcCamera = null;
@@ -13,12 +14,12 @@ let ifcMasterGroup = null;
 let ifcGlobalOffset = null;
 let ifcModelBounds = { center: new THREE.Vector3(), size: new THREE.Vector3(), maxDim: 30, minY: 0, maxY: 30 };
 
-// Registro Multi-Modelo Federado v3.0
+// Registro Multi-Modelo Federado v3.2
 // Cada entrada: { modelID, fileName, disciplina, driveUrl, group, meshes, edges, visible, ghostMode }
 const ifcFederatedModels = [];
 let currentLoadedModelID = null;
 
-// Iluminación y Calidad Visual PBR v3.0
+// Iluminación y Calidad Visual PBR v3.2
 let ifcPbrHighQuality = true;
 let ifcDaylightMode = false;
 let ifcSunLight = null;
@@ -170,7 +171,7 @@ let originalMaterial = null;
 let lastClickedMesh = null;
 const ifcMeshesList = [];
 
-// Estado Clash Detection v3.0
+// Estado Clash Detection v3.2
 let detectedClashesList = [];
 const clashHighlightedMeshes = new Map();
 
@@ -288,68 +289,106 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     raycaster = new THREE.Raycaster();
     mousePointer = new THREE.Vector2();
 
-    container.addEventListener('contextmenu', (e) => {
+    container.oncontextmenu = (e) => {
         e.preventDefault();
         e.stopPropagation();
         desplegarMenuContextualIFC(e);
-    });
+    };
 
-    window.addEventListener('click', (e) => {
-        const menuCtx = document.getElementById("ifcContextMenu");
-        if (menuCtx && menuCtx.style.display === "flex" && !menuCtx.contains(e.target)) {
-            ocultarMenuContextualIFC();
-        }
+    if (!ifcGlobalListenersConfigured) {
+        ifcGlobalListenersConfigured = true;
 
-        const menuTools = document.getElementById("ifcToolsDropdownMenu");
-        const btnToggleTools = document.getElementById("btnToggleToolMenu");
-        if (menuTools && menuTools.style.display === "block") {
-            if (!menuTools.contains(e.target) && btnToggleTools && !btnToggleTools.contains(e.target)) {
-                ocultarMenuHerramientasIFC();
+        window.addEventListener('click', (e) => {
+            const menuCtx = document.getElementById("ifcContextMenu");
+            if (menuCtx && menuCtx.style.display === "flex" && !menuCtx.contains(e.target)) {
+                ocultarMenuContextualIFC();
             }
-        }
-    });
 
-    let isMiddleShiftOrbit = false;
-    let lastMiddlePos = { x: 0, y: 0 };
+            const menuTools = document.getElementById("ifcToolsDropdownMenu");
+            const btnToggleTools = document.getElementById("btnToggleToolMenu");
+            if (menuTools && menuTools.style.display === "block") {
+                if (!menuTools.contains(e.target) && btnToggleTools && !btnToggleTools.contains(e.target)) {
+                    ocultarMenuHerramientasIFC();
+                }
+            }
+        });
 
-    window.addEventListener('mousedown', (e) => {
-        if (e.button === 1 && e.shiftKey && !isWalkModeActive) {
-            isMiddleShiftOrbit = true;
-            lastMiddlePos.x = e.clientX;
-            lastMiddlePos.y = e.clientY;
-            e.preventDefault();
-        }
-    });
+        let isMiddleShiftOrbit = false;
+        let lastMiddlePos = { x: 0, y: 0 };
 
-    window.addEventListener('mousemove', (e) => {
-        if (isMiddleShiftOrbit && ifcControls && !isWalkModeActive) {
-            const deltaX = e.clientX - lastMiddlePos.x;
-            const deltaY = e.clientY - lastMiddlePos.y;
-            lastMiddlePos.x = e.clientX;
-            lastMiddlePos.y = e.clientY;
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 1 && e.shiftKey && !isWalkModeActive) {
+                isMiddleShiftOrbit = true;
+                lastMiddlePos.x = e.clientX;
+                lastMiddlePos.y = e.clientY;
+                e.preventDefault();
+            }
+        });
 
-            const rotateSpeed = 0.005;
-            const offset = ifcCamera.position.clone().sub(ifcControls.target);
-            let radius = offset.length();
-            let theta = Math.atan2(offset.x, offset.z);
-            let phi = Math.acos(Math.max(-1, Math.min(1, offset.y / radius)));
+        window.addEventListener('mousemove', (e) => {
+            if (isMiddleShiftOrbit && ifcControls && !isWalkModeActive) {
+                const deltaX = e.clientX - lastMiddlePos.x;
+                const deltaY = e.clientY - lastMiddlePos.y;
+                lastMiddlePos.x = e.clientX;
+                lastMiddlePos.y = e.clientY;
 
-            theta -= deltaX * rotateSpeed;
-            phi -= deltaY * rotateSpeed;
-            phi = Math.max(0.01, Math.min(Math.PI - 0.01, phi));
+                const rotateSpeed = 0.005;
+                const offset = ifcCamera.position.clone().sub(ifcControls.target);
+                let radius = offset.length();
+                let theta = Math.atan2(offset.x, offset.z);
+                let phi = Math.acos(Math.max(-1, Math.min(1, offset.y / radius)));
 
-            offset.x = radius * Math.sin(phi) * Math.sin(theta);
-            offset.y = radius * Math.cos(phi);
-            offset.z = radius * Math.sin(phi) * Math.cos(theta);
+                theta -= deltaX * rotateSpeed;
+                phi -= deltaY * rotateSpeed;
+                phi = Math.max(0.01, Math.min(Math.PI - 0.01, phi));
 
-            ifcCamera.position.copy(ifcControls.target).add(offset);
-            ifcCamera.lookAt(ifcControls.target);
-        }
-    });
+                offset.x = radius * Math.sin(phi) * Math.sin(theta);
+                offset.y = radius * Math.cos(phi);
+                offset.z = radius * Math.sin(phi) * Math.cos(theta);
 
-    window.addEventListener('mouseup', (e) => {
-        if (e.button === 1) isMiddleShiftOrbit = false;
-    });
+                ifcCamera.position.copy(ifcControls.target).add(offset);
+                ifcCamera.lookAt(ifcControls.target);
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 1) isMiddleShiftOrbit = false;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (isWalkModeActive && walkIsDraggingLook && !isPickSlabModeActive) {
+                const deltaX = e.clientX - walkLastMousePos.x;
+                const deltaY = e.clientY - walkLastMousePos.y;
+                walkLastMousePos.x = e.clientX;
+                walkLastMousePos.y = e.clientY;
+
+                const factorSensibilidad = (e.pointerType === 'touch') ? 0.0125 : 0.0035;
+
+                walkYaw -= deltaX * factorSensibilidad;
+                walkPitch -= deltaY * factorSensibilidad;
+                walkPitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, walkPitch));
+
+                aplicarRotacionCaminar();
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (isWalkModeActive && (e.button === 0 || e.pointerType === 'touch')) {
+                walkIsDraggingLook = false;
+            }
+
+            const deltaX = Math.abs(e.clientX - pointerDownPos.x);
+            const deltaY = Math.abs(e.clientY - pointerDownPos.y);
+
+            if (deltaX < 6 && deltaY < 6 && (e.button === 0 || e.pointerType === 'touch')) {
+                if (ifcRenderer && e.target === ifcRenderer.domElement) {
+                    if (isMeasureToolActive || isPickSlabModeActive || !isWalkModeActive) {
+                        onIfcModelClick(e);
+                    }
+                }
+            }
+        });
+    }
 
     ifcRenderer.domElement.addEventListener('pointerdown', (e) => {
         pointerDownPos.x = e.clientX;
@@ -359,40 +398,6 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
             walkIsDraggingLook = true;
             walkLastMousePos.x = e.clientX;
             walkLastMousePos.y = e.clientY;
-        }
-    });
-
-    window.addEventListener('pointermove', (e) => {
-        if (isWalkModeActive && walkIsDraggingLook && !isPickSlabModeActive) {
-            const deltaX = e.clientX - walkLastMousePos.x;
-            const deltaY = e.clientY - walkLastMousePos.y;
-            walkLastMousePos.x = e.clientX;
-            walkLastMousePos.y = e.clientY;
-
-            const factorSensibilidad = (e.pointerType === 'touch') ? 0.0125 : 0.0035;
-
-            walkYaw -= deltaX * factorSensibilidad;
-            walkPitch -= deltaY * factorSensibilidad;
-            walkPitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, walkPitch));
-
-            aplicarRotacionCaminar();
-        }
-    });
-
-    window.addEventListener('pointerup', (e) => {
-        if (isWalkModeActive && (e.button === 0 || e.pointerType === 'touch')) {
-            walkIsDraggingLook = false;
-        }
-
-        const deltaX = Math.abs(e.clientX - pointerDownPos.x);
-        const deltaY = Math.abs(e.clientY - pointerDownPos.y);
-
-        if (deltaX < 6 && deltaY < 6 && (e.button === 0 || e.pointerType === 'touch')) {
-            if (e.target === ifcRenderer.domElement) {
-                if (isMeasureToolActive || isPickSlabModeActive || !isWalkModeActive) {
-                    onIfcModelClick(e);
-                }
-            }
         }
     });
 
@@ -449,7 +454,7 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
 }
 
 // ==============================================================================
-// NÚCLEO DE CARGA ADITIVA PARA FEDERACIÓN MULTI-MODELO IFC (v3.0)
+// NÚCLEO DE CARGA ADITIVA PARA FEDERACIÓN MULTI-MODELO IFC (v3.2)
 // ==============================================================================
 async function cargarModeloEnEscenaFederada(fileUrl, fileName, esModeloBase = false, reportProgress = null) {
     const notify = (pct, msg) => {
@@ -1040,14 +1045,13 @@ function alternarCalidadVisualPBR() {
 }
 
 // ==============================================================================
-// DETECCIÓN DE CRUCES Y DUPLICIDADES ENTRE DISCIPLINAS (CLASH DETECTION v3.0)
+// DETECCIÓN DE CRUCES Y DUPLICIDADES ENTRE DISCIPLINAS (CLASH DETECTION v3.2)
 // ==============================================================================
 function alternarPanelClashIFC() {
     const card = document.getElementById("ifcClashCard");
     if (!card) return;
     if (card.style.display === "block") {
         cerrarPanelClashIFC();
-        cerrarPanelSolarIFC();
     } else {
         abrirHerramientaEnBandeja("ifcClashCard");
     }
@@ -1084,7 +1088,8 @@ function ejecutarAnalisisClashIFC() {
     detectedClashesList = [];
 
     const categoriasIgnoradas = new Set(["SPACE", "OPENINGELEMENT", "FURNITURE", "FURNISHINGELEMENT", "COVERING"]);
-    const tolerancia = 0.012; // 12 mm margen de contacto superficial
+    const tolMm = parseFloat(document.getElementById("clashToleranceMmInput")?.value || "12");
+    const tolerancia = (isNaN(tolMm) || tolMm < 0 ? 12 : tolMm) / 1000;
 
     // Precalcular Bounding Boxes mundiales de mallas visibles
     const itemsEvaluables = [];
@@ -2407,7 +2412,7 @@ function resaltarElementoIFC(mesh) {
     });
 }
 
-function mostrarPropiedadesElementoIFC(userData) {
+async function mostrarPropiedadesElementoIFC(userData) {
     const card = document.getElementById("ifcPropertyCard");
     const title = document.getElementById("ifcPropTitle");
     const content = document.getElementById("ifcPropContent");
@@ -2435,8 +2440,29 @@ function mostrarPropiedadesElementoIFC(userData) {
                     ${props.Tag && props.Tag.value ? `<div style="margin-bottom: 4px;"><strong>Tag / Marca:</strong> ${props.Tag.value}</div>` : ''}
                 `;
             }
+
+            // Extracción de Property Sets (IfcPropertySet / Psets) en v3.2
+            if (typeof ifcApiInstance.properties !== "undefined" && typeof ifcApiInstance.properties.getPropertySets === "function") {
+                const psets = await ifcApiInstance.properties.getPropertySets(userData.modelID, userData.expressID, true);
+                if (psets && psets.length > 0) {
+                    html += `<div style="margin-top:8px; padding-top:6px; border-top:1px solid #334155;"><strong style="color:#fbbf24; font-size:0.72rem;">Property Sets (Psets)</strong></div>`;
+                    psets.slice(0, 6).forEach(pset => {
+                        const psetName = pset.Name?.value || "Propiedades";
+                        const hasProps = pset.HasProperties || [];
+                        if (hasProps.length === 0) return;
+                        html += `<div style="margin-top:4px; font-size:0.7rem; color:#38bdf8; font-weight:bold;">${psetName}</div>`;
+                        hasProps.slice(0, 8).forEach(pr => {
+                            const k = pr.Name?.value || "";
+                            const v = pr.NominalValue?.value ?? "";
+                            if (k && v !== "") {
+                                html += `<div style="font-size:0.68rem; color:#cbd5e1; padding-left:6px;">• <strong>${k}:</strong> ${v}</div>`;
+                            }
+                        });
+                    });
+                }
+            }
         } catch (e) {
-            console.warn("Propiedad no consultable directamente:", e);
+            console.warn("Propiedad/Pset no consultable directamente:", e);
         }
     }
 
