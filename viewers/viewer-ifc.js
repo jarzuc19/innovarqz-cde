@@ -565,14 +565,23 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
     if (!ifcGlobalListenersConfigured) {
         ifcGlobalListenersConfigured = true;
 
-        // ESCAPE EN CASCADA (fase de captura): evita cerrar el visor si hay menú, herramienta o selección activa
+        // ESCAPE EN CASCADA (fase de captura): cubre menús, modales, modos, selección, clash, corte y bandeja lateral
         window.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
 
             const modalViewer = document.getElementById("viewerModal");
             if (modalViewer && modalViewer.style.display === "none") return;
 
-            // 1. Cerrar menú contextual o menú de herramientas si están abiertos
+            // 1. Modal de capturas consolidadas (si está abierto encima del visor)
+            const modalCapturas = document.getElementById("capturaConsolidadaModal");
+            if (modalCapturas && modalCapturas.style.display !== "none" && !modalCapturas.classList.contains("modal-hidden")) {
+                cerrarModalCapturasConsolidadas();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 2. Menú contextual o menú desplegable de herramientas
             const menuCtx = document.getElementById("ifcContextMenu");
             if (menuCtx && menuCtx.style.display === "flex") {
                 ocultarMenuContextualIFC();
@@ -589,17 +598,30 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 2. Salir de modos interactivos (Medición, Caminar o Selección de losa)
-            if (isMeasureToolActive || isWalkModeActive || isPickSlabModeActive) {
-                cancelarHerramientaActiva();
+            // 3. Modos interactivos (Medición 3D, Caminar o Selección de losa)
+            if (isMeasureToolActive) {
+                desactivarModoMedicion();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            if (isWalkModeActive) {
+                desactivarModoCaminar();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            if (isPickSlabModeActive) {
+                desactivarSeleccionLosa();
+                ocultarGuiaContextual();
                 e.preventDefault();
                 e.stopPropagation();
                 return;
             }
 
-            // 3. Deseleccionar elemento resaltado / cerrar tarjeta de propiedades sin cerrar el visor
+            // 4. Elemento seleccionado / tarjeta de propiedades
             const propCard = document.getElementById("ifcPropertyCard");
-            const hayPropCardAbierta = propCard && propCard.style.display !== "none";
+            const hayPropCardAbierta = propCard && propCard.style.display !== "none" && propCard.style.display !== "";
             if (highlightedMesh || hayPropCardAbierta) {
                 cerrarCardPropiedadesIFC();
                 lastClickedMesh = null;
@@ -608,9 +630,40 @@ async function inicializarVisorIFC(fileUrl, container, onProgress) {
                 return;
             }
 
-            // 4. Si había un resaltado de Clash activo, limpiarlo antes de cerrar el visor
+            // 5. Resaltado de Clash activo
             if (clashHighlightedMeshes.size > 0) {
                 limpiarResaltadoClashIFC();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 6. Herramienta de Corte / Sección activa
+            if (isSectionToolActive) {
+                alternarPanelCorteIFC();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // 7. Cualquier otra tarjeta abierta en la bandeja lateral
+            const tarjetasBandeja = [
+                { id: "ifcLevelsCard", fn: cerrarPanelNivelesIFC },
+                { id: "ifcFederationCard", fn: cerrarPanelFederacionIFC },
+                { id: "ifcClashCard", fn: cerrarPanelClashIFC },
+                { id: "ifcVisibilityCard", fn: cerrarPanelVisibilidadBIM },
+                { id: "ifcSolarCard", fn: cerrarPanelSolarIFC }
+            ];
+            let cerroAlgunaTarjeta = false;
+            tarjetasBandeja.forEach(item => {
+                const el = document.getElementById(item.id);
+                if (el && el.style.display === "block") {
+                    item.fn();
+                    cerroAlgunaTarjeta = true;
+                }
+            });
+            if (cerroAlgunaTarjeta) {
+                ocultarGuiaContextual();
                 e.preventDefault();
                 e.stopPropagation();
                 return;
