@@ -2,7 +2,7 @@
  * ============================================================================
  * MÓDULO GENERADOR DE ÓRDENES DE CAMBIO CONTRACTUALES (OC) - ISO 19650-2
  * Archivo: documents/oc-generator.js
- * Versión: 3.2 (Formato Carta unificado + Membrete + Firma Bilateral + SHA-256)
+ * Versión: 3.3 (Formato Carta unificado + Membrete + Firma Bilateral + SHA-256)
  * InnovArqZ Soluciones Integrales
  * ============================================================================
  */
