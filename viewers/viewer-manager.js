@@ -1,5 +1,6 @@
 // ==============================================================================
-// GESTOR MULTIMODAL DE VISORES (PDF, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v2.8
+// GESTOR MULTIMODAL DE VISORES (PDF, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v3.2
+// Conversión segura /preview, control de timeouts y respaldo "Abrir en Drive"
 // ==============================================================================
 let activeZoomScale = 1;
 let activePanX = 0;
@@ -10,6 +11,35 @@ let startPanY = 0;
 let touchStartDist = 0;
 let activeZoomTarget = null;
 let currentExternalUrl = "";
+let iframeLoadTimeoutId = null;
+
+function extraerIdDriveSeguro(url) {
+    if (!url || typeof url !== "string") return "";
+    const match = url.match(/[-\w]{25,}/);
+    return match ? match[0] : "";
+}
+
+function limpiarTimeoutIframe() {
+    if (iframeLoadTimeoutId) {
+        clearTimeout(iframeLoadTimeoutId);
+        iframeLoadTimeoutId = null;
+    }
+}
+
+function mostrarErrorRespaldoVisor(mensaje) {
+    const loading = document.getElementById("viewerLoadingIndicator");
+    if (!loading) return;
+    loading.style.display = "block";
+    loading.innerHTML = `
+        <div style="background:#0f172a; border:1px solid #d97706; border-radius:10px; padding:18px 22px; text-align:center; max-width:340px; box-shadow:0 10px 28px rgba(0,0,0,0.6);">
+            <div style="font-size:1.4rem; margin-bottom:6px;">⚠️</div>
+            <div style="font-size:0.82rem; color:#f8fafc; font-weight:600; margin-bottom:10px;">${mensaje}</div>
+            <button type="button" onclick="openCurrentInExternalTab()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:7px 14px; font-size:0.78rem; font-weight:bold; cursor:pointer;">
+                🔗 Abrir en Google Drive
+            </button>
+        </div>
+    `;
+}
 
 function actualizarProgresoVisorInterno(pct, texto) {
     const loading = document.getElementById("viewerLoadingIndicator");
@@ -37,13 +67,14 @@ function actualizarProgresoVisorInterno(pct, texto) {
 }
 
 async function openViewerModal(driveUrl, nombreArchivo) {
-    const ext = nombreArchivo.split('.').pop().toLowerCase();
+    const ext = (nombreArchivo || "").split('.').pop().toLowerCase();
     const esMovilPequeno = window.innerWidth < 600;
 
-    let targetDirectUrl = driveUrl;
-    if (driveUrl.includes("drive.google.com/file/d/")) {
-        targetDirectUrl = driveUrl.replace("/view?usp=drivesdk", "/preview").replace("/view", "/preview");
-    }
+    const fileId = extraerIdDriveSeguro(driveUrl);
+    const targetDirectUrl = (driveUrl && driveUrl.includes("drive.google.com") && fileId)
+        ? `https://drive.google.com/file/d/${fileId}/preview`
+        : driveUrl;
+
     currentExternalUrl = targetDirectUrl;
 
     if (["mp4", "webm", "mov"].includes(ext)) {
@@ -86,6 +117,7 @@ function desplegarModalIframe(url, titulo, mostrarZoomControls) {
     if (!modal) return;
     title.innerText = `Previsualizando: ${titulo}`;
 
+    limpiarTimeoutIframe();
     if (imgWrapper) imgWrapper.style.display = "none";
     if (ifcCont) ifcCont.style.display = "none";
 
@@ -101,7 +133,13 @@ function desplegarModalIframe(url, titulo, mostrarZoomControls) {
     modal.classList.remove("modal-hidden");
     modal.classList.add("modal-overlay");
 
+    // Temporizador de respaldo si Google Drive tarda o bloquea la vista previa embebida
+    iframeLoadTimeoutId = setTimeout(() => {
+        mostrarErrorRespaldoVisor("La vista previa está tardando más de lo habitual o fue restringida por el navegador.");
+    }, 12000);
+
     frame.onload = () => {
+        limpiarTimeoutIframe();
         actualizarProgresoVisorInterno(100, "Documento listo");
         setTimeout(() => { if (loading) loading.style.display = "none"; }, 220);
     };
@@ -127,6 +165,7 @@ function desplegarModalImagen(driveUrl, titulo) {
     if (!modal) return;
     title.innerText = `Previsualizando: ${titulo}`;
 
+    limpiarTimeoutIframe();
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (frame) frame.src = "about:blank";
     if (ifcCont) ifcCont.style.display = "none";
@@ -140,9 +179,9 @@ function desplegarModalImagen(driveUrl, titulo) {
     actualizarProgresoVisorInterno(40, "Descargando imagen en alta resolución...");
 
     let imgDirectUrl = driveUrl;
-    const match = driveUrl.match(/[-\w]{25,}/);
-    if (match) {
-        imgDirectUrl = `https://www.googleapis.com/drive/v3/files/${match[0]}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`;
+    const fileId = extraerIdDriveSeguro(driveUrl);
+    if (fileId) {
+        imgDirectUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`;
     }
 
     imgElement.onload = () => {
@@ -150,7 +189,7 @@ function desplegarModalImagen(driveUrl, titulo) {
         setTimeout(() => { if (loading) loading.style.display = "none"; }, 180);
     };
     imgElement.onerror = () => {
-        if (loading) loading.style.display = "none";
+        mostrarErrorRespaldoVisor("No se pudo cargar la imagen directamente en el visor.");
     };
     imgElement.src = imgDirectUrl;
 
@@ -172,6 +211,7 @@ async function desplegarModalIFC(driveUrl, titulo) {
     if (!modal) return;
     title.innerText = `Previsualizando BIM 3D: ${titulo}`;
 
+    limpiarTimeoutIframe();
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (frame) frame.src = "about:blank";
     if (imgWrapper) imgWrapper.style.display = "none";
@@ -211,6 +251,7 @@ function closeViewerModal(triggerHistory = true) {
     const zoomControls = document.getElementById("viewerFloatingZoomControls");
     const dragOverlay = document.getElementById("dragCaptureOverlay");
 
+    limpiarTimeoutIframe();
     if (frame) frame.src = "about:blank";
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (imgWrapper) imgWrapper.style.display = "none";
