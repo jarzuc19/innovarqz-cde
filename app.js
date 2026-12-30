@@ -1,5 +1,5 @@
 // ==============================================================================
-// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.1 MODULAR)
+// CONFIGURACIÓN CENTRALIZADA DE SERVICIOS - CDE INNOVARQZ (VERSIÓN 3.2 MODULAR)
 // ==============================================================================
 const SUPABASE_URL = "https://bjlqtzrcrofpqlmyvoob.supabase.co";
 const SUPABASE_KEY = "sb_publishable_htPtQvL-1wrLfu7ACHBg1w_epAZsu1E";
@@ -35,7 +35,9 @@ const REGLAS_TIPO_EXTENSION = {
     "INF": ["pdf", "xlsx", "xls", "docx", "doc", "html", "dwg"],
     "MEM": ["pdf", "docx", "doc", "xlsx", "dwg"],
     "ACT": ["pdf"],
-    "CON": ["pdf"]
+    "CON": ["pdf"],
+    "BEP": ["pdf"],
+    "OC": ["pdf"]
 };
 
 // SELECCIÓN MÚLTIPLE PARA PROMOCIÓN Y ARCHIVADO POR LOTE
@@ -54,7 +56,7 @@ let isDrawingSignature = false;
 let hasDrawnSignature = false;
 
 // ==============================================================================
-// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v3.1)
+// INDICADOR CIRCULAR DE PROGRESO GLOBAL (SVG RADIAL PROGRESS RING v3.2)
 // ==============================================================================
 function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
     let overlay = document.getElementById("globalProgressOverlay");
@@ -83,7 +85,7 @@ function mostrarProgresoCircular(porcentaje, mensaje = "Procesando...") {
                 <span style="position:absolute; font-size:0.95rem; font-weight:bold; color:#f8fafc;">${pct}%</span>
             </div>
             <div style="font-size:0.84rem; color:#f8fafc; font-weight:600; line-height:1.4;">${mensaje}</div>
-            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650 v3.1</small>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">CDE InnovArqZ ISO 19650 v3.2</small>
         </div>
     `;
 }
@@ -103,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const verifyOtpForm = document.getElementById("verifyOtpForm");
     if (verifyOtpForm) verifyOtpForm.addEventListener("submit", handleValidarTokenOTP);
 
-    // Autovalidación OTP al digitar o pegar el 6.º número (v3.1)
+    // Autovalidación OTP al digitar o pegar el 6.º número (v3.1+)
     const otpCodeInput = document.getElementById("otpCodeInput");
     if (otpCodeInput) {
         otpCodeInput.addEventListener("input", () => {
@@ -265,7 +267,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==============================================================================
-// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v3.1)
+// AUTENTICACIÓN POR TOKEN OTP DINÁMICO DE 6 DÍGITOS (v3.2)
 // ==============================================================================
 async function handleSolicitarTokenOTP(e) {
     e.preventDefault();
@@ -2397,7 +2399,7 @@ async function archivarEntregableDirecto(nombreArchivo, estadoOrigen) {
 }
 
 // ==============================================================================
-// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v3.1)
+// RENDERIZADO DE ENTREGABLES + CONTADORES POR PESTAÑA (v3.2)
 // ==============================================================================
 function actualizarContadoresPestanas(files) {
     const sets = {
@@ -2410,6 +2412,8 @@ function actualizarContadoresPestanas(files) {
     (files || []).forEach(f => {
         const nom = f.archivo_nombre || "";
         const eDestino = f.estado_destino || "";
+
+        if (nom === "RETIRO_ENTREGABLE" || nom === "RETIRO_LOTE_ENTREGABLES") return;
 
         if (eDestino === "04_ARCHIVED" || nom.includes("_OLD_") || nom.includes("_RETIRED_")) {
             countArchived++;
@@ -2482,7 +2486,11 @@ async function loadFiles() {
     let listaAProcesar = [];
 
     if (activeTab === "04_ARCHIVED") {
-        listaAProcesar = files.filter(f => f.estado_destino === "04_ARCHIVED" || f.archivo_nombre.includes("_OLD_") || f.archivo_nombre.includes("_RETIRED_"));
+        listaAProcesar = files.filter(f => {
+            const nom = f.archivo_nombre || "";
+            if (nom === "RETIRO_ENTREGABLE" || nom === "RETIRO_LOTE_ENTREGABLES") return false;
+            return f.estado_destino === "04_ARCHIVED" || nom.includes("_OLD_") || nom.includes("_RETIRED_");
+        });
     } else {
         const mapaUnicos = new Map();
         files.forEach(f => {
@@ -2542,7 +2550,7 @@ async function loadFiles() {
             } else if (activeTab === "03_PUBLISHED") {
                 if (activeSubfolder === "01_Modelos_Aprobados") return tipoISO === "M3" || (!tipoISO && (nameUpper.endsWith(".IFC") || nameUpper.endsWith(".RVT")));
                 if (activeSubfolder === "02_Planos_Contractuales") return tipoISO === "PL" || tipoISO === "DR" || (!tipoISO && (nameUpper.endsWith(".DWG") || nameUpper.endsWith(".DXF")));
-                if (activeSubfolder === "03_Actas_y_Memorias") return tipoISO === "ACT" || tipoISO === "CON" || tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || nameUpper.includes("ACTA");
+                if (activeSubfolder === "03_Actas_y_Memorias") return tipoISO === "ACT" || tipoISO === "CON" || tipoISO === "BEP" || tipoISO === "OC" || tipoISO === "INF" || tipoISO === "MEM" || tipoISO === "VI" || tipoISO === "IM" || nameUpper.includes("ACTA");
             }
             return true;
         });
@@ -2583,8 +2591,11 @@ async function loadFiles() {
         const nombreCompleto = f.archivo_nombre || "";
         const parts = nombreCompleto.split("_");
         const esValidoISO = parts.length >= 6;
-        const disciplina = esValidoISO ? parts[4] : "SIN_FORMATO";
-        const estadoISO = esValidoISO ? parts[5].split(".")[0] : activeTab;
+        const esHistorico = activeTab === "04_ARCHIVED" || nombreCompleto.includes("_RETIRED_") || nombreCompleto.includes("_OLD_");
+        const disciplina = esValidoISO ? parts[4] : (esHistorico ? "HISTÓRICO" : "SIN_FORMATO");
+        const estadoISO = esValidoISO
+            ? parts[5].split(".")[0]
+            : (nombreCompleto.includes("_RETIRED_") ? "RETIRED" : (nombreCompleto.includes("_OLD_") ? "OLD" : activeTab));
         const ext = nombreCompleto.split('.').pop().toLowerCase();
         const esVisualizable = ["pdf", "png", "jpg", "jpeg", "webp", "html", "htm", "mp4", "webm", "mov", "ifc"].includes(ext);
         const fechaUltimaModificacion = f.version || "N/A";
@@ -2675,7 +2686,7 @@ async function loadFiles() {
 }
 
 // ==============================================================================
-// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.1)
+// ASISTENTE DE CREACIÓN DE PROYECTO + BEP/TIDP + PERMISOS UNIFICADOS (v3.2)
 // ==============================================================================
 let wizardCurrentStep = 1;
 let wizardTidpRows = [];
@@ -2767,6 +2778,9 @@ const PLANTILLAS_BEP_PRESETS = {
         ]
     }
 };
+
+// Exposición global para reutilizar las mismas plantillas en el editor BEP/TIDP (v3.2)
+window.PLANTILLAS_BEP_PRESETS = PLANTILLAS_BEP_PRESETS;
 
 function sumarDiasIsoFecha(fechaBaseStr, dias) {
     const base = fechaBaseStr ? new Date(fechaBaseStr + "T12:00:00") : new Date();
@@ -3360,7 +3374,7 @@ function closeProjectModal(triggerHistory = true) {
 }
 
 // ==============================================================================
-// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.1)
+// GESTIÓN RÁPIDA DE EQUIPO Y PERMISOS DEL PROYECTO ACTIVO (v3.2)
 // ==============================================================================
 async function abrirModalEquipoProyecto() {
     if (!activeProjectId) {
