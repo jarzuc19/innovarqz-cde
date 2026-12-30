@@ -1,6 +1,7 @@
 // ==============================================================================
-// GESTOR MULTIMODAL DE VISORES (PDF, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v3.2
-// Conversión segura /preview, control de timeouts y respaldo "Abrir en Drive"
+// GESTOR MULTIMODAL DE VISORES (PDF, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v3.3
+// Conversión segura /preview, control de timeouts, respaldo "Abrir en Drive"
+// y puente de captura unificado hacia viewers/capturador-anotador.js
 // ==============================================================================
 let activeZoomScale = 1;
 let activePanX = 0;
@@ -126,6 +127,7 @@ function desplegarModalIframe(url, titulo, mostrarZoomControls) {
 
     scalerWrapper.style.display = "flex";
     if (zoomControls) zoomControls.style.display = mostrarZoomControls ? "flex" : "none";
+    actualizarBotonCapturaHeaderVisor(true);
 
     actualizarProgresoVisorInterno(35, "Conectando documento desde Google Drive...");
 
@@ -175,6 +177,7 @@ function desplegarModalImagen(driveUrl, titulo) {
 
     imgWrapper.style.display = "flex";
     if (zoomControls) zoomControls.style.display = "flex";
+    actualizarBotonCapturaHeaderVisor(true);
 
     actualizarProgresoVisorInterno(40, "Descargando imagen en alta resolución...");
 
@@ -216,6 +219,8 @@ async function desplegarModalIFC(driveUrl, titulo) {
     if (frame) frame.src = "about:blank";
     if (imgWrapper) imgWrapper.style.display = "none";
     if (zoomControls) zoomControls.style.display = "none";
+    // Se oculta el botón de cabecera porque el visor IFC ya tiene su propio botón en la barra 3D
+    actualizarBotonCapturaHeaderVisor(false);
 
     resetActiveZoom();
     activeZoomTarget = null;
@@ -258,6 +263,7 @@ function closeViewerModal(triggerHistory = true) {
     if (zoomControls) zoomControls.style.display = "none";
     if (dragOverlay) dragOverlay.style.display = "none";
     if (loading) loading.style.display = "none";
+    actualizarBotonCapturaHeaderVisor(false);
 
     resetActiveZoom();
 
@@ -368,4 +374,31 @@ function applyActiveTransform() {
         const frame = document.getElementById("modalViewerFrame");
         if (frame) frame.style.transform = transformStyle;
     }
+}
+
+// ==============================================================================
+// PUENTE DE CAPTURA PARA PDF, IMÁGENES Y VIDEO (v3.3)
+// ==============================================================================
+function actualizarBotonCapturaHeaderVisor(mostrar) {
+    let btn = document.getElementById("btnViewerGlobalCapture");
+    const header = document.querySelector("#viewerModal .viewer-modal-header > div");
+    if (!header) return;
+
+    if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "btnViewerGlobalCapture";
+        btn.className = "btn-secondary";
+        btn.style.cssText = "border-color:#10b981; color:#10b981; font-weight:bold;";
+        btn.innerHTML = "📸 Capturar / Anotar";
+        btn.title = "Capturar la vista actual y abrir el editor de anotaciones";
+        btn.onclick = () => {
+            if (typeof capturarDesdeVisorActivo === "function") {
+                capturarDesdeVisorActivo({ abrirEditor: true });
+            }
+        };
+        header.insertBefore(btn, header.firstChild);
+    }
+
+    btn.style.display = mostrar ? "inline-flex" : "none";
 }
