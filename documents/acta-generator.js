@@ -1,5 +1,6 @@
 // ==============================================================================
-// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v3.0
+// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v3.2
+// Formato unificado: Tamaño Carta (Letter — 612 × 792 pt)
 // ==============================================================================
 
 async function asegurarLibreriaPDFLib() {
@@ -96,7 +97,14 @@ function partirTextoEnLineas(texto, maxChars = 68) {
             actual = (actual + " " + p).trim();
         } else {
             if (actual) lineas.push(actual);
-            actual = p.length > maxChars ? p.substring(0, maxChars - 3) + "..." : p;
+            if (p.length > maxChars) {
+                for (let i = 0; i < p.length; i += maxChars) {
+                    lineas.push(p.substring(i, i + maxChars));
+                }
+                actual = "";
+            } else {
+                actual = p;
+            }
         }
     });
     if (actual) lineas.push(actual);
@@ -149,7 +157,7 @@ async function compilarCertificadoBitacoraCompleta(contexto) {
     const csvContenido = "\uFEFF" + csvRows.join("\n");
     const csvBase64 = btoa(unescape(encodeURIComponent(csvContenido)));
 
-    // Compilar PDF multipágina
+    // Compilar PDF multipágina en Tamaño Carta (Letter)
     const pdfDoc = await PDFDocument.create();
     const pageWidth = 612;
     const pageHeight = 792;
@@ -252,8 +260,9 @@ async function compilarCertificadoBitacoraCompleta(contexto) {
             const detalleRaw = sanitizarTextoPDF(log.drive_file_url || "");
             const detalleCorto = detalleRaw.startsWith("http") ? "Archivo custodiado en Drive" : detalleRaw;
 
+            const lineasNombre = partirTextoEnLineas(nombreEv, 54);
             const lineasDetalle = detalleCorto ? partirTextoEnLineas(detalleCorto, 62) : [];
-            const altoFila = 13 + (lineasDetalle.length * 10) + 4;
+            const altoFila = (lineasNombre.length * 10) + (lineasDetalle.length * 10) + 8;
 
             if (yCursor - altoFila < 85) {
                 currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
@@ -265,17 +274,21 @@ async function compilarCertificadoBitacoraCompleta(contexto) {
 
             currentPage.drawText(fechaEv, { x: leftMargin + 6, y: yCursor, size: 7.2, font: fonts.fontRegular, color: colors.colorSlate });
             currentPage.drawText(destinoEv, { x: leftMargin + 102, y: yCursor, size: 7.2, font: fonts.fontBold, color: colors.colorCopper });
-            currentPage.drawText(nombreEv.substring(0, 56), { x: leftMargin + 178, y: yCursor, size: 7.8, font: fonts.fontBold, color: colors.colorDark });
 
-            let ySub = yCursor - 10;
+            let ySub = yCursor;
+            lineasNombre.forEach(ln => {
+                currentPage.drawText(ln, { x: leftMargin + 178, y: ySub, size: 7.8, font: fonts.fontBold, color: colors.colorDark });
+                ySub -= 10;
+            });
+
             lineasDetalle.forEach(ln => {
                 currentPage.drawText(ln, { x: leftMargin + 178, y: ySub, size: 7.2, font: fonts.fontRegular, color: colors.colorSlate });
                 ySub -= 10;
             });
 
             currentPage.drawLine({
-                start: { x: leftMargin, y: ySub + 5 },
-                end: { x: rightMargin, y: ySub + 5 },
+                start: { x: leftMargin, y: ySub + 4 },
+                end: { x: rightMargin, y: ySub + 4 },
                 thickness: 0.4,
                 color: colors.colorBorder
             });
@@ -391,14 +404,11 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
 
     const yDecl = yBoxTop - boxHeight - 20;
     currentPage.drawText("DECLARACIÓN DE CONFORMIDAD Y RECIBO A SATISFACCIÓN", { x: leftMargin, y: yDecl, size: 10.5, font: fonts.fontBold, color: colors.colorCopper });
-    
+
     const yDeclText = yDecl - 16;
     currentPage.drawText("Por medio del presente documento, el cliente hace constar que INNOVARQZ SOLUCIONES INTEGRALES (Arq. James Ramiro Zúñiga Caipe) cumplió a cabalidad con el objeto contractual, alcance, especificaciones técnicas y entregables de información acordados. Se confirma la recepción a entera satisfacción de los modelos BIM, planimetrías y memorias técnicas, autorizándose formalmente el cierre del hito contractual y el resguardo inmutable en el repositorio 03_PUBLISHED.", {
         x: leftMargin, y: yDeclText, size: 9.5, font: fonts.fontRegular, color: colors.colorDark, maxWidth: printableWidth, lineHeight: 14
     });
-
-    const yList = yDeclText - 72;
-    currentPage.drawText("RELACIÓN DE ENTREGABLES TÉCNICOS APROBADOS (03_PUBLISHED):", { x: leftMargin, y: yList, size: 10, font: fonts.fontBold, color: colors.colorDark });
 
     const { data: files } = await supabaseClient
         .from("audit_logs")
@@ -410,19 +420,27 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
 
     const unicosPublishedNombres = [];
     const unicosPublishedMap = new Map();
+    let totalBepDocs = 0;
+    let totalOcDocs = 0;
 
     if (files && files.length > 0) {
         files.forEach(f => {
+            const nom = f.archivo_nombre || "";
             if (
-                !f.archivo_nombre.includes("ACTA_") &&
-                !f.archivo_nombre.includes("NOTA_TECNICA") &&
-                !f.archivo_nombre.includes("CARGA DE ENTREGABLE") &&
-                !f.archivo_nombre.includes("PROMOCIÓN_") &&
-                !f.archivo_nombre.includes("CARGA_LOTE_ENTREGABLES") &&
-                !f.archivo_nombre.includes("_INF_LOG_")
+                !nom.includes("ACTA_") &&
+                !nom.includes("NOTA_TECNICA") &&
+                !nom.includes("CARGA DE ENTREGABLE") &&
+                !nom.includes("PROMOCIÓN_") &&
+                !nom.includes("CARGA_LOTE_ENTREGABLES") &&
+                !nom.includes("EXPORTACION_BITACORA") &&
+                !nom.includes("_INF_LOG_") &&
+                !nom.includes("_OLD_") &&
+                !nom.includes("_RETIRED_")
             ) {
-                if (!unicosPublishedMap.has(f.archivo_nombre)) {
-                    unicosPublishedMap.set(f.archivo_nombre, f);
+                if (!unicosPublishedMap.has(nom)) {
+                    unicosPublishedMap.set(nom, f);
+                    if (nom.includes("_BEP_")) totalBepDocs++;
+                    if (nom.includes("_OC_")) totalOcDocs++;
                 }
             }
         });
@@ -437,6 +455,12 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
 
     todosLosEntregables.forEach(f => unicosPublishedNombres.push(f.archivo_nombre));
 
+    const yList = yDeclText - 72;
+    const resumenGob = (totalBepDocs > 0 || totalOcDocs > 0)
+        ? ` (Incluye ${totalBepDocs} BEP y ${totalOcDocs} OC vigentes)`
+        : "";
+    currentPage.drawText(`RELACIÓN DE ENTREGABLES TÉCNICOS APROBADOS (03_PUBLISHED)${resumenGob}:`, { x: leftMargin, y: yList, size: 9.2, font: fonts.fontBold, color: colors.colorDark });
+
     const yTable = yList - 16;
     dibujarCabeceraTabla(currentPage, yTable, false);
 
@@ -450,8 +474,10 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
     } else {
         for (let idx = 0; idx < todosLosEntregables.length; idx++) {
             const f = todosLosEntregables[idx];
+            const lineasArchivo = partirTextoEnLineas(f.archivo_nombre || "", 58);
+            const altoFila = Math.max(15, lineasArchivo.length * 11 + 4);
 
-            if (yRowFile < 95) {
+            if (yRowFile - altoFila < 90) {
                 currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
                 dibujarMembreteCorporativoPDF(currentPage, fonts, colors, layout);
                 const yTopContinuacion = 660;
@@ -460,9 +486,11 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
             }
 
             currentPage.drawText(`${idx + 1}`, { x: leftMargin + 8, y: yRowFile, size: 8, font: fonts.fontBold, color: colors.colorCopper });
-            currentPage.drawText(`${f.archivo_nombre}`, { x: leftMargin + 28, y: yRowFile, size: 8.5, font: fonts.fontRegular, color: colors.colorDark });
-            currentPage.drawText(`${f.version || 'V1.0'}`, { x: rightMargin - 100, y: yRowFile, size: 8, font: fonts.fontRegular, color: colors.colorSlate });
-            yRowFile -= 15;
+            lineasArchivo.forEach((ln, li) => {
+                currentPage.drawText(ln, { x: leftMargin + 28, y: yRowFile - (li * 10.5), size: 8.1, font: fonts.fontRegular, color: colors.colorDark });
+            });
+            currentPage.drawText(`${f.version || 'V1.0'}`, { x: rightMargin - 100, y: yRowFile, size: 7.8, font: fonts.fontRegular, color: colors.colorSlate });
+            yRowFile -= altoFila;
         }
     }
 
@@ -571,46 +599,105 @@ async function generarPDFActaRecibo(datosCliente, nombreActaISO, urlCertificadoB
 }
 
 // ==============================================================================
-// 3. COMPILACIÓN DE INFORME DE OBSERVACIONES Y CAPTURAS 3D
+// 3. COMPILACIÓN DE INFORME DE OBSERVACIONES Y CAPTURAS 3D (PAGINACIÓN v3.2)
 // ==============================================================================
 async function compilarInformePDFCapturas(asunto, detalle, capturasArray) {
     await asegurarLibreriaPDFLib();
     const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
     const pdfDoc = await PDFDocument.create();
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-    const page = pdfDoc.addPage([612, 792]);
-    const { width, height } = page.getSize();
+    const pageWidth = 612;
+    const pageHeight = 792;
+    const leftMargin = 50;
+    const rightMargin = pageWidth - 50;
+    const printableWidth = rightMargin - leftMargin;
 
-    page.drawText("InnovArqZ SOLUCIONES INTEGRALES", { x: 50, y: height - 50, size: 14, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
-    page.drawText("INFORME DE OBSERVACIONES Y EVIDENCIAS BIM 3D (ISO 19650)", { x: 50, y: height - 68, size: 9, font: fontBold, color: rgb(0.85, 0.47, 0.02) });
+    const fonts = {
+        fontBold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+        fontRegular: await pdfDoc.embedFont(StandardFonts.Helvetica),
+        fontOblique: await pdfDoc.embedFont(StandardFonts.HelveticaOblique)
+    };
+    const colors = {
+        colorDark: rgb(15 / 255, 23 / 255, 42 / 255),
+        colorCopper: rgb(217 / 255, 119 / 255, 6 / 255),
+        colorSlate: rgb(100 / 255, 116 / 255, 139 / 255),
+        colorBorder: rgb(203 / 255, 213 / 255, 225 / 255)
+    };
+    const layout = { leftMargin, rightMargin, printableWidth, pageWidth, pageHeight };
 
-    page.drawLine({ start: { x: 50, y: height - 76 }, end: { x: width - 50, y: height - 76 }, thickness: 1.5, color: rgb(0.85, 0.47, 0.02) });
+    let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+    dibujarMembreteCorporativoPDF(currentPage, fonts, colors, layout);
 
-    page.drawText(`Proyecto: ${activeProjectCode || 'PRY-GENERAL'}`, { x: 50, y: height - 95, size: 8.5, font: fontBold });
-    page.drawText(`Emitido por: ${currentUser.nombre_completo} (${currentUser.cargo})`, { x: 50, y: height - 108, size: 8.5, font: fontRegular });
-    page.drawText(`Fecha: ${new Date().toLocaleString()}`, { x: 50, y: height - 121, size: 8.5, font: fontRegular });
+    currentPage.drawText("INFORME DE OBSERVACIONES Y EVIDENCIAS BIM 3D", { x: leftMargin, y: 668, size: 12.5, font: fonts.fontBold, color: colors.colorDark });
+    currentPage.drawText(`ESTÁNDAR ISO 19650-2 • PROYECTO: ${activeProjectCode || 'PRY-GENERAL'}`, { x: leftMargin, y: 652, size: 8.5, font: fonts.fontBold, color: colors.colorCopper });
 
-    page.drawText("ASUNTO:", { x: 50, y: height - 142, size: 9, font: fontBold });
-    page.drawText(asunto, { x: 105, y: height - 142, size: 9, font: fontRegular });
+    const fechaStr = new Date().toLocaleString("es-CO", { timeZone: "America/Bogota" });
+    currentPage.drawText(`Emitido por: ${sanitizarTextoPDF(currentUser.nombre_completo)} (${sanitizarTextoPDF(currentUser.cargo)})`, { x: leftMargin, y: 632, size: 8.5, font: fonts.fontRegular, color: colors.colorDark });
+    currentPage.drawText(`Fecha: ${fechaStr}  |  Total evidencias: ${(capturasArray || []).length}`, { x: leftMargin, y: 618, size: 8.2, font: fonts.fontRegular, color: colors.colorSlate });
 
-    page.drawText("DESCRIPCIÓN TÉCNICA:", { x: 50, y: height - 160, size: 9, font: fontBold });
-    page.drawText(detalle, { x: 50, y: height - 175, size: 8.5, font: fontRegular, maxWidth: 512, lineHeight: 12 });
+    currentPage.drawText("ASUNTO:", { x: leftMargin, y: 598, size: 9, font: fonts.fontBold, color: colors.colorCopper });
+    const lineasAsunto = partirTextoEnLineas(asunto, 66);
+    let yText = 598;
+    lineasAsunto.forEach((ln, idx) => {
+        currentPage.drawText(ln, { x: leftMargin + (idx === 0 ? 55 : 0), y: yText, size: 9, font: fonts.fontBold, color: colors.colorDark });
+        yText -= 12;
+    });
 
-    let imgY = height - 250;
-    for (let i = 0; i < Math.min(capturasArray.length, 4); i++) {
-        const imgBytes = UtilitiesBase64ToUint8(capturasArray[i].split(',')[1]);
-        const embeddedImg = await pdfDoc.embedPng(imgBytes);
-
-        const imgWidth = 240;
-        const imgHeight = 145;
-        const posX = (i % 2 === 0) ? 50 : 310;
-        if (i === 2) imgY -= 170;
-
-        page.drawImage(embeddedImg, { x: posX, y: imgY - imgHeight, width: imgWidth, height: imgHeight });
-        page.drawText(`Evidencia 3D #${i + 1}`, { x: posX, y: imgY - imgHeight - 12, size: 8, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
+    yText -= 4;
+    currentPage.drawText("DESCRIPCIÓN TÉCNICA:", { x: leftMargin, y: yText, size: 9, font: fonts.fontBold, color: colors.colorCopper });
+    yText -= 14;
+    const lineasDetalle = partirTextoEnLineas(detalle, 92);
+    for (const ln of lineasDetalle) {
+        if (yText < 100) {
+            currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+            dibujarMembreteCorporativoPDF(currentPage, fonts, colors, layout);
+            yText = 668;
+        }
+        currentPage.drawText(ln, { x: leftMargin, y: yText, size: 8.5, font: fonts.fontRegular, color: colors.colorDark });
+        yText -= 12;
     }
 
+    // Incrustar todas las capturas con salto de página automático (2 columnas × 2 filas por hoja)
+    const imgWidth = 246;
+    const imgHeight = 148;
+    const gapX = 20;
+    const gapY = 26;
+    let imgYTop = yText - 16;
+    let colIdx = 0;
+
+    for (let i = 0; i < (capturasArray || []).length; i++) {
+        if (imgYTop - imgHeight - 20 < 82) {
+            currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+            dibujarMembreteCorporativoPDF(currentPage, fonts, colors, layout);
+            currentPage.drawText(`CONTINUACIÓN EVIDENCIAS 3D (${activeProjectCode || 'PRY'}) • ${sanitizarTextoPDF(asunto).substring(0, 48)}`, {
+                x: leftMargin, y: 668, size: 9, font: fonts.fontBold, color: colors.colorCopper
+            });
+            imgYTop = 648;
+            colIdx = 0;
+        }
+
+        const posX = (colIdx === 0) ? leftMargin : (leftMargin + imgWidth + gapX);
+        try {
+            const imgBytes = UtilitiesBase64ToUint8(capturasArray[i].split(',')[1]);
+            const embeddedImg = await pdfDoc.embedPng(imgBytes);
+            currentPage.drawImage(embeddedImg, { x: posX, y: imgYTop - imgHeight, width: imgWidth, height: imgHeight });
+            currentPage.drawRectangle({
+                x: posX, y: imgYTop - imgHeight, width: imgWidth, height: imgHeight,
+                borderColor: colors.colorBorder, borderWidth: 0.6
+            });
+            currentPage.drawText(`Evidencia 3D #${i + 1}`, { x: posX, y: imgYTop - imgHeight - 12, size: 8, font: fonts.fontBold, color: colors.colorDark });
+        } catch (eImg) {
+            currentPage.drawText(`[Error incrustando evidencia #${i + 1}]`, { x: posX, y: imgYTop - 20, size: 8, font: fonts.fontOblique, color: colors.colorSlate });
+        }
+
+        if (colIdx === 1) {
+            colIdx = 0;
+            imgYTop -= (imgHeight + gapY);
+        } else {
+            colIdx = 1;
+        }
+    }
+
+    estamparPieDePaginaCorporativo(pdfDoc, fonts, colors, layout);
     return await pdfDoc.saveAsBase64({ dataUri: false });
 }
