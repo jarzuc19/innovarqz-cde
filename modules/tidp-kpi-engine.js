@@ -2,7 +2,8 @@
  * ============================================================================
  * MOTOR DE CRONOGRAMA TIDP, KPIs EN VIVO Y ÓRDENES DE CAMBIO (OC) - ISO 19650
  * Archivo: modules/tidp-kpi-engine.js
- * Versión: 3.0.1 (Fix scope global de variables CDE) - InnovArqZ Soluciones Integrales
+ * Versión: 3.2 (Plantillas BEP + Filtros + Visor Directo + Rondas + Auxiliares)
+ * InnovArqZ Soluciones Integrales
  * ============================================================================
  */
 
@@ -12,12 +13,19 @@
     let cachedBep = null;
     let cachedMilestones = [];
     let cachedChangeOrders = [];
+    let cachedAdicionales = [];
     let ocSignatureCanvas = null;
     let ocSignatureCtx = null;
     let isDrawingOcSig = false;
     let hasDrawnOcSig = false;
     let activeOcPendingApproval = null;
     let editTidpDraftRows = [];
+
+    // Estado de filtros locales del tablero TIDP v3.2
+    let filtroFaseActual = "TODAS";
+    let filtroDiscActual = "TODAS";
+    let filtroEstadoActual = "TODOS";
+    let mostrarPanelAuxiliares = false;
 
     // Helpers seguros para leer variables de nivel superior de app.js
     function getDb() {
@@ -45,6 +53,12 @@
 
     function obtenerHoyIso() {
         return new Date().toISOString().split("T")[0];
+    }
+
+    function obtenerFechaHoraIso() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
     function sumarDiasFecha(fechaStr, dias) {
@@ -88,6 +102,10 @@
             cachedChangeOrders = resOc.data || [];
             const logsActivos = resLogs.data || [];
 
+            // Contador en vivo de Rondas de Ajuste solicitadas por el cliente
+            const rondasUsadas = logsActivos.filter(f => (f.archivo_nombre || "").startsWith("NOTA_TECNICA_AJUSTES_SOLICITADOS")).length;
+            const rondasMax = (cachedBep && cachedBep.rondas_ajuste_max !== undefined) ? cachedBep.rondas_ajuste_max : 2;
+
             const entregablesReales = logsActivos.filter(f => {
                 const nom = f.archivo_nombre || "";
                 if (nom.includes("_OLD_") || nom.includes("_RETIRED_") || f.estado_destino === "04_ARCHIVED") return false;
@@ -97,7 +115,9 @@
                     nom.startsWith("CARGA DE ENTREGABLE") ||
                     nom.startsWith("PROMOCIÓN_") ||
                     nom.startsWith("CARGA_LOTE_ENTREGABLES") ||
-                    nom.startsWith("EXPORTACION_BITACORA")
+                    nom.startsWith("EXPORTACION_BITACORA") ||
+                    nom === "RETIRO_ENTREGABLE" ||
+                    nom === "RETIRO_LOTE_ENTREGABLES"
                 ) return false;
                 return true;
             });
@@ -126,6 +146,7 @@
                 const enPublished = coincidencias.find(f => f.estado_destino === "03_PUBLISHED");
                 const enShared = coincidencias.find(f => f.estado_destino === "02_SHARED");
                 const enWip = coincidencias.find(f => f.estado_destino === "01_WIP");
+                const archivoReferencia = enPublished || enShared || enWip || null;
 
                 let semaforo = "PENDIENTE";
                 let badgeHtml = "";
@@ -174,14 +195,16 @@
 
                 return {
                     ...m,
+                    disciplina: disc,
                     semaforo,
                     badgeHtml,
                     fechaRealStr,
-                    desfaseTexto
+                    desfaseTexto,
+                    archivoReferencia
                 };
             });
 
-            const adicionalesNoProgramados = entregablesReales.filter(f => {
+            cachedAdicionales = entregablesReales.filter(f => {
                 const p = (f.archivo_nombre || "").split("_");
                 if (p.length < 6) return false;
                 const raizF = p.slice(0, 5).join("_").toUpperCase();
@@ -202,10 +225,66 @@
                 enRevisionCount,
                 retrasadosCount,
                 statsDisciplina,
-                adicionalesCount: adicionalesNoProgramados.length
+                adicionales: cachedAdicionales,
+                rondasUsadas,
+                rondasMax
             });
         } catch (err) {
             container.innerHTML = `<div style="padding:12px; color:#ef4444; font-size:0.8rem;">⚠️ Error al calcular KPIs/TIDP: ${err.message}</div>`;
+        }
+    }
+
+    function aplicarFiltrosTidpLocal() {
+        filtroFaseActual = document.getElementById("tidpFilterFase")?.value || "TODAS";
+        filtroDiscActual = document.getElementById("tidpFilterDisc")?.value || "TODAS";
+        filtroEstadoActual = document.getElementById("tidpFilterEstado")?.value || "TODOS";
+
+        const filas = document.querySelectorAll("#tidpMainMatrixBody tr[data-fase]");
+        filas.forEach(tr => {
+            const okFase = filtroFaseActual === "TODAS" || tr.dataset.fase === filtroFaseActual;
+            const okDisc = filtroDiscActual === "TODAS" || tr.dataset.disc === filtroDiscActual;
+            const okEst = filtroEstadoActual === "TODOS" || tr.dataset.estado === filtroEstadoActual;
+            tr.style.display = (okFase && okDisc && okEst) ? "" : "none";
+        });
+    }
+
+    function alternarPanelAuxiliares() {
+        mostrarPanelAuxiliares = !mostrarPanelAuxiliares;
+        const panel = document.getElementById("tidpAuxiliaresDrawer");
+        if (panel) panel.style.display = mostrarPanelAuxiliares ? "block" : "none";
+    }
+
+    async function incorporarAuxiliarAlTidp(nombreArchivo, estadoDestino) {
+        const proyId = getProjectId();
+        const db = getDb();
+        if (!proyId || !db) return;
+
+        const partes = (nombreArchivo || "").split("_");
+        if (partes.length < 6) return;
+        const raiz = partes.slice(0, 5).join("_").toUpperCase();
+        const disc = partes[4].toUpperCase();
+        const meta = (estadoDestino === "02_SHARED") ? "02_SHARED" : "03_PUBLISHED";
+
+        if (!confirm(`¿Incorporar la raíz ISO "${raiz}" (${disc}) como hito oficial del cronograma TIDP?`)) return;
+
+        try {
+            const hoy = obtenerHoyIso();
+            const { error } = await db.from("project_milestones").insert([{
+                proyecto_id: proyId,
+                fase_hito: "Entregable Incorporado",
+                descripcion_entregable: `Incorporado desde ${nombreArchivo}`,
+                raiz_iso_esperada: raiz,
+                disciplina: disc,
+                contenedor_meta: meta,
+                fecha_pactada: hoy,
+                fecha_pactada_original: hoy,
+                estado_manual: "AUTO"
+            }]);
+            if (error) throw error;
+            mostrarPanelAuxiliares = false;
+            await cargarYRenderizarTableroTidpKpi();
+        } catch (err) {
+            alert("⚠️ Error al incorporar entregable al TIDP: " + err.message);
         }
     }
 
@@ -220,12 +299,17 @@
         enRevisionCount,
         retrasadosCount,
         statsDisciplina,
-        adicionalesCount
+        adicionales,
+        rondasUsadas,
+        rondasMax
     }) {
         const esAdmin = esDirectivoCDE();
         const u = getUser();
         const esCliente = u && u.cargo === "CLIENTE";
         const ocPendiente = changeOrders.find(o => o.estado === "PENDIENTE");
+
+        const fasesUnicas = [...new Set(hitosEvaluados.map(h => h.fase_hito).filter(Boolean))];
+        const discsUnicas = [...new Set(hitosEvaluados.map(h => h.disciplina).filter(Boolean))];
 
         let html = "";
 
@@ -244,8 +328,10 @@
             `;
         }
 
+        const colorRondas = rondasUsadas > rondasMax ? "#ef4444" : (rondasUsadas === rondasMax ? "#fbbf24" : "#38bdf8");
+
         html += `
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:12px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:8px; margin-bottom:12px;">
                 <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px;">
                     <small style="color:#94a3b8; font-size:0.7rem;">CUMPLIMIENTO BEP / TIDP</small>
                     <div style="font-size:1.35rem; font-weight:bold; color:#10b981; margin:2px 0;">${pctAvanceGlobal}%</div>
@@ -262,12 +348,39 @@
                     <small style="color:#cbd5e1; font-size:0.72rem;">Fuera de fecha pactada</small>
                 </div>
                 <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:10px;">
-                    <small style="color:#94a3b8; font-size:0.7rem;">ENTREGABLES AUXILIARES</small>
-                    <div style="font-size:1.35rem; font-weight:bold; color:#fbbf24; margin:2px 0;">+${adicionalesCount}</div>
-                    <small style="color:#cbd5e1; font-size:0.72rem;">Fuera de matriz TIDP</small>
+                    <small style="color:#94a3b8; font-size:0.7rem;">RONDAS DE AJUSTE</small>
+                    <div style="font-size:1.35rem; font-weight:bold; color:${colorRondas}; margin:2px 0;">${rondasUsadas} / ${rondasMax}</div>
+                    <small style="color:#cbd5e1; font-size:0.72rem;">${rondasUsadas > rondasMax ? 'Requiere OC' : 'Dentro del BEP'}</small>
+                </div>
+                <div onclick="TidpKpiEngine.alternarPanelAuxiliares()" style="background:#0f172a; border:1px solid ${mostrarPanelAuxiliares ? '#d97706' : '#334155'}; border-radius:8px; padding:10px; cursor:pointer;" title="Clic para desplegar entregables fuera del TIDP">
+                    <small style="color:#94a3b8; font-size:0.7rem;">ENTREGABLES AUXILIARES ▾</small>
+                    <div style="font-size:1.35rem; font-weight:bold; color:#fbbf24; margin:2px 0;">+${adicionales.length}</div>
+                    <small style="color:#cbd5e1; font-size:0.72rem;">Clic para ver detalle</small>
                 </div>
             </div>
         `;
+
+        // Panel desplegable de entregables auxiliares
+        html += `<div id="tidpAuxiliaresDrawer" style="display:${mostrarPanelAuxiliares ? 'block' : 'none'}; background:#0f172a; border:1px solid #d97706; border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+            <strong style="color:#fbbf24; font-size:0.8rem;">📎 Entregables activos fuera de la matriz TIDP (${adicionales.length})</strong>`;
+        if (adicionales.length === 0) {
+            html += `<div style="font-size:0.75rem; color:#64748b; margin-top:6px;">Todos los entregables activos coinciden con las raíces ISO del TIDP.</div>`;
+        } else {
+            html += `<div style="margin-top:6px; display:flex; flex-direction:column; gap:4px;">`;
+            adicionales.forEach(a => {
+                const nomEsc = (a.archivo_nombre || "").replace(/'/g, "\\'");
+                const urlEsc = (a.drive_file_url || "").replace(/'/g, "\\'");
+                html += `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding:4px 8px; background:#0b1120; border-radius:4px; font-size:0.74rem;">
+                    <span><strong style="color:#f8fafc;">${a.archivo_nombre}</strong> <span class="badge" style="margin-left:4px;">${a.estado_destino}</span></span>
+                    <span style="display:flex; gap:6px;">
+                        <button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 7px;" onclick="openViewerModal('${urlEsc}', '${nomEsc}')">👁️ Ver</button>
+                        ${esAdmin ? `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 7px; border-color:#10b981; color:#10b981;" onclick="TidpKpiEngine.incorporarAuxiliarAlTidp('${nomEsc}', '${a.estado_destino}')">+ Incorporar al TIDP</button>` : ''}
+                    </span>
+                </div>`;
+            });
+            html += `</div>`;
+        }
+        html += `</div>`;
 
         let barrasDiscHtml = "";
         Object.keys(statsDisciplina).forEach(disc => {
@@ -302,6 +415,32 @@
             </div>
         `;
 
+        // Barra de filtros rápidos para la matriz TIDP
+        if (hitosEvaluados.length > 0) {
+            html += `
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; font-size:0.73rem;">
+                    <span style="color:#94a3b8; font-weight:bold;">Filtros:</span>
+                    <select id="tidpFilterFase" onchange="TidpKpiEngine.aplicarFiltrosTidpLocal()" style="padding:3px 6px; font-size:0.72rem;">
+                        <option value="TODAS">Todas las Fases</option>
+                        ${fasesUnicas.map(f => `<option value="${f}" ${filtroFaseActual === f ? 'selected' : ''}>${f}</option>`).join("")}
+                    </select>
+                    <select id="tidpFilterDisc" onchange="TidpKpiEngine.aplicarFiltrosTidpLocal()" style="padding:3px 6px; font-size:0.72rem;">
+                        <option value="TODAS">Todas las Disciplinas</option>
+                        ${discsUnicas.map(d => `<option value="${d}" ${filtroDiscActual === d ? 'selected' : ''}>${d}</option>`).join("")}
+                    </select>
+                    <select id="tidpFilterEstado" onchange="TidpKpiEngine.aplicarFiltrosTidpLocal()" style="padding:3px 6px; font-size:0.72rem;">
+                        <option value="TODOS">Todos los Estados</option>
+                        <option value="CUMPLIDO" ${filtroEstadoActual === 'CUMPLIDO' ? 'selected' : ''}>🟢 Cumplido / Aprobado</option>
+                        <option value="EN_REVISION" ${filtroEstadoActual === 'EN_REVISION' ? 'selected' : ''}>🔵 En Revisión</option>
+                        <option value="RIESGO" ${filtroEstadoActual === 'RIESGO' ? 'selected' : ''}>🟡 En Riesgo</option>
+                        <option value="RETRASADO" ${filtroEstadoActual === 'RETRASADO' ? 'selected' : ''}>🔴 Retrasado</option>
+                        <option value="PENDIENTE" ${filtroEstadoActual === 'PENDIENTE' ? 'selected' : ''}>⏳ Programado</option>
+                        <option value="PAUSADO_OC" ${filtroEstadoActual === 'PAUSADO_OC' ? 'selected' : ''}>⏸️ Pausado por OC</option>
+                    </select>
+                </div>
+            `;
+        }
+
         html += `
             <div style="overflow-x:auto; border:1px solid #334155; border-radius:8px; background:#0b1120; margin-bottom:12px;">
                 <table style="width:100%; border-collapse:collapse; font-size:0.75rem;">
@@ -314,20 +453,26 @@
                             <th style="padding:7px;">Fecha Pactada</th>
                             <th style="padding:7px;">Fecha Real</th>
                             <th style="padding:7px;">Estado ISO</th>
+                            <th style="padding:7px; text-align:center;">Acción</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="tidpMainMatrixBody">
         `;
 
         if (hitosEvaluados.length === 0) {
-            html += `<tr><td colspan="7" style="padding:14px; text-align:center; color:#64748b;">Este proyecto aún no tiene hitos TIDP configurados. Pulse "⚙️ Editar BEP / TIDP" para crearlos.</td></tr>`;
+            html += `<tr><td colspan="8" style="padding:14px; text-align:center; color:#64748b;">Este proyecto aún no tiene hitos TIDP configurados. Pulse "⚙️ Editar BEP / TIDP" para crearlos (o aplicar una plantilla).</td></tr>`;
         } else {
             hitosEvaluados.forEach(h => {
                 const reprogramadoBadge = (h.fecha_pactada_original && h.fecha_pactada !== h.fecha_pactada_original)
                     ? `<br><small style="color:#fbbf24; font-size:0.65rem;">Orig: ${h.fecha_pactada_original}</small>`
                     : "";
+                const ref = h.archivoReferencia;
+                const accionHtml = ref
+                    ? `<button type="button" class="btn-secondary" style="font-size:0.68rem; padding:2px 7px;" onclick="openViewerModal('${(ref.drive_file_url || '').replace(/'/g, "\\'")}', '${(ref.archivo_nombre || '').replace(/'/g, "\\'")}')">👁️ Ver</button>`
+                    : `<small style="color:#64748b;">—</small>`;
+
                 html += `
-                    <tr style="border-bottom:1px solid #1e293b;">
+                    <tr data-fase="${h.fase_hito}" data-disc="${h.disciplina}" data-estado="${h.semaforo}" style="border-bottom:1px solid #1e293b;">
                         <td style="padding:7px; font-weight:bold; color:#f8fafc;">${h.fase_hito}</td>
                         <td style="padding:7px; color:#38bdf8; font-weight:bold;">${h.raiz_iso_esperada}</td>
                         <td style="padding:7px; color:#cbd5e1;">${h.descripcion_entregable}</td>
@@ -335,6 +480,7 @@
                         <td style="padding:7px; color:#f8fafc; white-space:nowrap;">${h.fecha_pactada}${reprogramadoBadge}</td>
                         <td style="padding:7px; color:#cbd5e1; white-space:nowrap;">${h.fechaRealStr} <small style="color:#94a3b8;">${h.desfaseTexto}</small></td>
                         <td style="padding:7px;">${h.badgeHtml}</td>
+                        <td style="padding:7px; text-align:center;">${accionHtml}</td>
                     </tr>
                 `;
             });
@@ -380,6 +526,7 @@
         }
 
         container.innerHTML = html;
+        if (hitosEvaluados.length > 0) aplicarFiltrosTidpLocal();
     }
 
     // =========================================================================
@@ -634,7 +781,7 @@
                 estado_origen: "02_SHARED",
                 estado_destino: "03_PUBLISHED",
                 drive_file_url: `${numeroOc}: ${titulo} (+${diasAdd} días) | Detalle: Pendiente de firma digital del cliente.`,
-                version: new Date().toLocaleString("es-CO"),
+                version: obtenerFechaHoraIso(),
                 activo: true
             }]);
 
@@ -934,8 +1081,57 @@
     }
 
     // =========================================================================
-    // 4. EDICIÓN DIRECTA DE BEP Y CRONOGRAMA TIDP (PROYECTOS EXISTENTES - v3.0)
+    // 4. EDICIÓN DIRECTA DE BEP Y CRONOGRAMA TIDP + PLANTILLAS (v3.2)
     // =========================================================================
+    function aplicarPlantillaEnEditorBep() {
+        const select = document.getElementById("editBepPlantillaSelect");
+        const tipo = select ? select.value : "";
+        const presets = window.PLANTILLAS_BEP_PRESETS || {};
+
+        if (!tipo || tipo === "Personalizado") {
+            alert("Seleccione un tipo de obra válido para aplicar una plantilla.");
+            return;
+        }
+        const preset = presets[tipo];
+        if (!preset) {
+            alert("No se encontró la plantilla seleccionada en memoria.");
+            return;
+        }
+
+        if (editTidpDraftRows.length > 0 && !confirm("Ya existen hitos en este proyecto. ¿Desea reemplazar la tabla TIDP y los parámetros BEP con la plantilla seleccionada?")) {
+            return;
+        }
+
+        const codigo = getProjectCode() || "PRY2026-001";
+        const fechaIni = document.getElementById("editBepPlantillaFechaInicio")?.value || obtenerHoyIso();
+        const plazoTotal = parseInt(document.getElementById("editBepPlantillaPlazoDias")?.value || "30", 10) || 30;
+
+        document.getElementById("editBepCoordenadasInput").value = preset.coordenadas;
+        document.getElementById("editBepUnidadesInput").value = preset.unidades;
+        document.getElementById("editBepLodInput").value = preset.lod;
+        document.getElementById("editBepClashInput").value = preset.clash;
+        document.getElementById("editBepSoftwareInput").value = preset.software;
+        document.getElementById("editBepNivelesInput").value = preset.niveles;
+        document.getElementById("editBepRondasInput").value = preset.rondas;
+        document.getElementById("editBepAlcanceInput").value = preset.alcance;
+
+        editTidpDraftRows = preset.hitos.map(h => {
+            const fechaH = sumarDiasFecha(fechaIni, Math.round(plazoTotal * h.diaPct));
+            return {
+                id: null,
+                fase_hito: h.fase,
+                raiz_iso_esperada: `${codigo}_${h.sufijoIso}`,
+                descripcion_entregable: h.desc,
+                contenedor_meta: h.meta,
+                fecha_pactada: fechaH,
+                fecha_pactada_original: fechaH,
+                estado_manual: "AUTO"
+            };
+        });
+
+        renderizarTablaEditTidp();
+    }
+
     function abrirModalEditarBepTidp() {
         if (!getProjectId()) return;
         if (typeof registrarAperturaModalEnHistorial === "function") {
@@ -954,6 +1150,9 @@
             : (bep.niveles_oficiales || "SB1, ZZ, 01, 02, RF");
         document.getElementById("editBepRondasInput").value = bep.rondas_ajuste_max !== undefined ? bep.rondas_ajuste_max : 2;
         document.getElementById("editBepAlcanceInput").value = bep.alcance_general || "";
+
+        const inpFechaPlantilla = document.getElementById("editBepPlantillaFechaInicio");
+        if (inpFechaPlantilla && !inpFechaPlantilla.value) inpFechaPlantilla.value = obtenerHoyIso();
 
         editTidpDraftRows = (cachedMilestones || []).map(m => ({
             id: m.id,
@@ -993,7 +1192,7 @@
         if (!tbody) return;
 
         if (editTidpDraftRows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">No hay hitos en este proyecto. Pulse "+ Añadir Hito" para agregar entregables programados.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="padding:12px; text-align:center; color:#64748b;">No hay hitos en este proyecto. Seleccione una plantilla arriba o pulse "+ Añadir Hito".</td></tr>`;
             return;
         }
 
@@ -1080,7 +1279,7 @@
             const bepPayload = {
                 proyecto_id: proyId,
                 version_bep: versionBep,
-                plantilla_tipo: cachedBep?.plantilla_tipo || "Personalizado",
+                plantilla_tipo: document.getElementById("editBepPlantillaSelect")?.value || cachedBep?.plantilla_tipo || "Personalizado",
                 sistema_coordenadas: document.getElementById("editBepCoordenadasInput")?.value.trim() || "MAGNA-SIRGAS / Origen Nacional (EPSG:9377)",
                 unidades_modelado: document.getElementById("editBepUnidadesInput")?.value.trim() || "Metros (m) — Precisión 0.001",
                 lod_objetivo: document.getElementById("editBepLodInput")?.value.trim() || "LOD 300 / LOD 350",
@@ -1150,12 +1349,13 @@
 
                 const [resProy, resPerms] = await Promise.all([
                     db.from("proyectos").select("*").eq("id", proyId).single(),
-                    db.from("permisos_proyecto").select("rol, usuarios(nombre_completo, email)").eq("proyecto_id", proyId)
+                    db.from("permisos_proyecto").select("rol, usuarios(nombre_completo, email, empresa)").eq("proyecto_id", proyId)
                 ]);
 
                 const participantesLista = (resPerms.data || []).map(p => ({
                     nombre_completo: p.usuarios?.nombre_completo || "Participante",
                     email: p.usuarios?.email || "",
+                    empresa: p.usuarios?.empresa || "Particular",
                     rol: p.rol || "CLIENTE"
                 }));
 
@@ -1223,6 +1423,10 @@
 
     window.TidpKpiEngine = {
         cargarYRenderizarTableroTidpKpi,
+        aplicarFiltrosTidpLocal,
+        alternarPanelAuxiliares,
+        incorporarAuxiliarAlTidp,
+        aplicarPlantillaEnEditorBep,
         abrirModalNuevaOrdenCambio,
         alSeleccionarSoporteOC,
         cerrarModalNuevaOrdenCambio,
