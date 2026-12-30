@@ -1,5 +1,5 @@
 // ==============================================================================
-// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v3.2
+// MÓDULO DOCUMENTAL PDF & RESPALDOS ISO 19650 — INNOVARQZ CDE v3.3
 // Formato unificado: Tamaño Carta (Letter — 612 × 792 pt)
 // ==============================================================================
 
