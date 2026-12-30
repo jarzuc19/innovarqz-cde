@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manual de Operación CDE v3.2 | InnovArqZ Soluciones Integrales</title>
+    <title>Manual de Operación CDE v3.3 | InnovArqZ Soluciones Integrales</title>
     <style>
         :root {
             --bg-main: #0b1120;
@@ -424,14 +424,14 @@
             <div class="sidebar-brand">Innov<span>ArqZ</span></div>
             <button class="btn-close-sidebar" onclick="toggleSidebar()">✕</button>
         </div>
-        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.2 (2026)</div>
+        <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.3 (2026)</div>
 
         <div class="search-box">
-            <input type="text" id="manualSearch" placeholder="Buscar token, cde-admin, lote, categoría..." onkeyup="filterManual()">
+            <input type="text" id="manualSearch" placeholder="Buscar REP, anotador, capturas, token, lote..." onkeyup="filterManual()">
         </div>
 
         <ul class="nav-sections" id="sidebarLinks">
-            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.2</a></li>
+            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.3</a></li>
             <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro OTP y cde-admin</a></li>
             <li><a href="#roles" onclick="closeSidebarOnMobile()">3. Matriz de Roles, Contadores y Búsqueda</a></li>
             <li><a href="#cde-cycle" onclick="closeSidebarOnMobile()">4. Ciclo de Información ISO 19650</a></li>
@@ -444,7 +444,7 @@
             <li><a href="#categorias-bim" onclick="closeSidebarOnMobile()">11. Categorías BIM Bilingües y Universalidad</a></li>
             <li><a href="#medicion-universal" onclick="closeSidebarOnMobile()">12. Medición Universal 3D</a></li>
             <li><a href="#corte-caminar" onclick="closeSidebarOnMobile()">13. Caja de Sección y Modo Peatonal</a></li>
-            <li><a href="#capturas" onclick="closeSidebarOnMobile()">14. Capturas e Informes Técnicos PDF</a></li>
+            <li><a href="#capturas" onclick="closeSidebarOnMobile()">14. Centro de Capturas, Anotaciones e Informes REP</a></li>
             <li><a href="#retiro-archived" onclick="closeSidebarOnMobile()">15. Retiro a Histórico (Individual y Lote)</a></li>
             <li><a href="#actas" onclick="closeSidebarOnMobile()">16. Actas, Firma Digital y Bitácora QR</a></li>
             <li><a href="#bep-tidp-oc" onclick="closeSidebarOnMobile()">17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio</a></li>
@@ -456,22 +456,21 @@
     <main class="manual-content">
         <header class="manual-header">
             <h1>Manual de Operación del Entorno Común de Datos (CDE)</h1>
-            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.2)</p>
+            <p>Plataforma de Gestión de Información Digital • InnovArqZ Soluciones Integrales • Edición 2026 (Versión 3.3)</p>
         </header>
 
         <!-- CAPÍTULO 1 -->
         <section class="manual-chapter" id="intro">
-            <h2>1. Introducción y Arquitectura v3.2</h2>
+            <h2>1. Introducción y Arquitectura v3.3</h2>
             <p>El Entorno Común de Datos (CDE) de <strong>InnovArqZ Soluciones Integrales</strong> centraliza la gestión, revisión, auditoría y entrega de documentación técnica multidisciplinar en proyectos de consultoría BIM/CIM, arquitectura e ingeniería civil.</p>
             <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, garantizando el cumplimiento estricto del estándar internacional <strong>ISO 19650-2</strong>.</p>
             <div class="card-tip">
-                <strong>Novedades Clave Versión 3.2:</strong>
+                <strong>Novedades Clave Versión 3.3:</strong>
                 <ul style="margin-top:6px; margin-bottom:0;">
-                    <li><strong>Banco de Versiones <code>04_ARCHIVED</code> Limpio:</strong> Se filtran visualmente los eventos de bitácora (<code>RETIRO_ENTREGABLE</code> y <code>RETIRO_LOTE_ENTREGABLES</code>) para mostrar únicamente archivos históricos reales (<code>_OLD_</code> y <code>_RETIRED_</code>).</li>
-                    <li><strong>Códigos Oficiales <code>BEP</code> y <code>OC</code>:</strong> Formalizados como tipos documentales válidos en el campo 4 de la norma ISO 19650, con enrutamiento automático a <code>03_PUBLISHED / 03_Actas_y_Memorias</code>.</li>
-                    <li><strong>Estándar PDF Tamaño Carta Unificado:</strong> <code>acta-generator.js</code>, <code>bep-generator.js</code> y <code>oc-generator.js</code> comparten formato Carta (<code>612 × 792 pt</code>), membrete corporativo, pie de página y hash <strong>SHA-256</strong> visible, además de paginación dinámica para más de 4 capturas 3D.</li>
-                    <li><strong>Plantillas BEP en Proyectos Existentes, Filtros TIDP y Rondas de Ajuste:</strong> El tablero TIDP suma filtros por Fase/Disciplina/Estado, enlaces directos al visor, contador de rondas de ajuste, panel de entregables auxiliares y carga de plantillas para proyectos creados sin BEP.</li>
-                    <li><strong>Visor 3D IFC Mejorado:</strong> Lectura de <strong>Property Sets (<code>Psets</code>)</strong>, tolerancia de <em>Clash Detection</em> configurable en milímetros, estabilidad de eventos globales y respaldo automático <em>Abrir en Google Drive</em> ante fallos o demoras.</li>
+                    <li><strong>Centro de Capturas y Notas Transversal (<code>viewers/capturador-anotador.js</code>):</strong> Un único botón fijo debajo del Hilo de Interacción Técnica (<code>📎 Bandeja de Capturas y Notas</code>) reúne evidencias de <strong>IFC, PDF, Video, Imagen</strong> y pantallazos pegados con <code>Ctrl + V</code>. Persiste al cerrar el visor o el modal y sobrevive a recargas accidentales (<code>F5</code>) mediante <code>localStorage</code> hasta emitirse el PDF.</li>
+                    <li><strong>Editor de Anotaciones en 2 Capas (<code>&lt;canvas&gt;</code> HTML5):</strong> Permite dibujar <strong>marcador, resaltador, línea, flecha, círculo, texto y borrador</strong> (con <code>Ctrl + Z</code> para deshacer) sobre una capa superior independiente, sin dañar nunca la captura original ni alterar el archivo en Google Drive.</li>
+                    <li><strong>Informes <code>REP</code> Inmutables (Trazabilidad ISO 19650):</strong> Los informes PDF compilados desde la bandeja de capturas se nombran bajo el tipo documental <strong><code>REP</code></strong>. Quedan bloqueados contra reemplazo, promoción y archivado (<code>🔒 Inmutable</code>), y permiten al Modelador/SuperAdmin emitir una respuesta con nueva evidencia (<code>📸 Responder</code>) o escalar a Orden de Cambio (<code>⚠️ OC</code>).</li>
+                    <li><strong>Arquitectura Modular y Depuración CSS:</strong> Se separaron limpiamente las hojas de estilo entre el CDE general (<code>styles.css</code>) y los visores/anotador (<code>viewers/viewer.css</code>), retirando la lógica duplicada de capturas de <code>viewer-ifc.js</code>.</li>
                 </ul>
             </div>
         </section>
@@ -479,10 +478,10 @@
         <!-- CAPÍTULO 2 -->
         <section class="manual-chapter" id="seguridad-otp">
             <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y cde-admin</h2>
-            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la Versión 3.2 utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
+            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la plataforma utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.2)</h4>
+                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.3)</h4>
                 <svg width="100%" height="105" viewBox="0 0 740 105" style="margin: 0 auto; display: block;">
                     <rect x="10" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
                     <text x="90" y="47" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">1. Correo Registrado</text>
@@ -562,22 +561,22 @@
                         <tr>
                             <td><span class="badge-role badge-super">SuperAdmin / BIM Manager</span></td>
                             <td><code>01_WIP</code>, <code>02_SHARED</code>, <code>03_PUBLISHED</code>, <code>04_ARCHIVED</code></td>
-                            <td>Control total de proyectos, auditoría de no conformidades, asignación de permisos, publicación directa, exportación de bitácoras y retiro individual o por lote de entregables.</td>
+                            <td>Control total de proyectos, auditoría de no conformidades, asignación de permisos, publicación directa, exportación de bitácoras, escalamiento a <code>OC</code> y retiro individual o por lote de entregables (excepto <code>REP</code> inmutables).</td>
                         </tr>
                         <tr>
                             <td><span class="badge-role badge-modelador">Modelador BIM</span></td>
                             <td><code>01_WIP</code> (Edición/Carga) + <code>02_SHARED</code> (Consulta/Referencia)</td>
-                            <td>Elaboración y carga de modelos nativos (RVT, PLN, DWG), vinculación de disciplinas y promoción técnica por lote hacia SHARED.</td>
+                            <td>Elaboración y carga de modelos nativos (RVT, PLN, DWG), vinculación de disciplinas, promoción técnica por lote hacia SHARED y respuesta con capturas de subsanación sobre informes <code>REP</code>.</td>
                         </tr>
                         <tr>
                             <td><span class="badge-role badge-revisor">Revisor / Coordinador</span></td>
                             <td><code>02_SHARED</code> (Revisión) + <code>03_PUBLISHED</code> (Publicación)</td>
-                            <td>Cruce multidisciplinar, detección de interferencias, emisión de instrucciones técnicas, publicación formal a PUBLISHED y retiro individual a ARCHIVED.</td>
+                            <td>Cruce multidisciplinar, detección de interferencias, emisión de informes de observaciones anotados (<code>REP</code>), publicación formal a PUBLISHED y retiro individual a ARCHIVED.</td>
                         </tr>
                         <tr>
                             <td><span class="badge-role badge-cliente">Cliente / Supervisión</span></td>
                             <td><code>03_PUBLISHED</code> (Consulta y Aprobación)</td>
-                            <td>Inspección de entregables contractuales congelados, solicitud de ajustes técnicos y suscripción notarial de Actas de Recibo (A1) con rúbrica manuscrita.</td>
+                            <td>Inspección de entregables contractuales congelados, emisión de observaciones con capturas anotadas (<code>REP</code>) y suscripción notarial de Actas de Recibo (A1) con rúbrica manuscrita.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -627,7 +626,7 @@
             </div>
 
             <h3>4.1. Versionamiento Histórico Automático Blindado</h3>
-            <p>Al cargar una nueva versión que coincide en sus primeros 5 campos de nomenclatura y consecutivo con un archivo existente dentro de la misma carpeta destino, tanto el cliente web como el servidor en Google Drive ejecutan una sustitución no destructiva:</p>
+            <p>Al cargar una nueva versión que coincide en sus primeros 5 campos de nomenclatura y consecutivo con un archivo existente dentro de la misma carpeta destino, tanto el cliente web como el servidor en Google Drive ejecutan una sustitución no destructiva (<strong>excepto</strong> para los informes <code>REP</code>, que son inmutables y nunca se reemplazan ni archivan):</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
                 <h4>Mecanismo de Sustitución Segura de Versiones</h4>
@@ -749,7 +748,8 @@
                         <tr><td><code>DR</code></td><td>Dibujo / Detalle 2D</td><td>Detalles constructivos singulares y esquemas técnicos.</td><td>.dwg, .pdf, .dxf</td></tr>
                         <tr><td><code>IM</code></td><td>Imagen / Render Estático</td><td>Perspectivas hiperrealistas y vistas 3D fijas en formato gráfico.</td><td>.png, .jpg, .jpeg, .webp, .tiff</td></tr>
                         <tr><td><code>VI</code></td><td>Video / Animación</td><td>Recorridos virtuales y simulaciones de fases constructivas.</td><td>.mp4, .mov, .webm, .mkv, .avi</td></tr>
-                        <tr><td><code>INF</code></td><td>Informe Técnico</td><td>Reportes de colisiones, certificados de bitácora o informes 3D.</td><td>.pdf, .xlsx, .docx, .html</td></tr>
+                        <tr><td><code>INF</code></td><td>Informe Técnico</td><td>Reportes de colisiones o certificados de bitácora.</td><td>.pdf, .xlsx, .docx, .html</td></tr>
+                        <tr><td><code>REP</code></td><td>Informe de Observaciones Inmutable</td><td>Reportes PDF compilados desde la Bandeja de Capturas y Notas con evidencias anotadas. <strong>No editable ni archivable (🔒 Inmutable).</strong></td><td>.pdf</td></tr>
                         <tr><td><code>MEM</code></td><td>Memoria de Cálculo</td><td>Memorias de cálculo estructural y memorias técnicas MEP.</td><td>.pdf, .docx, .xlsx</td></tr>
                         <tr><td><code>ACT</code></td><td>Acta Administrativa</td><td>Actas de reunión, recibo a satisfacción y cierre de hitos.</td><td>.pdf</td></tr>
                         <tr><td><code>CON</code></td><td>Documento Legal</td><td>Contratos de consultoría, pólizas y acuerdos formales.</td><td>.pdf</td></tr>
@@ -802,7 +802,7 @@
                         <tr><td><code>VI (Videos / Animación)</code></td><td>.mp4, .mov, .webm, .mkv, .avi</td><td>Registrar videos terminados en .pdf o nombrados como PL.</td></tr>
                         <tr><td><code>IM (Imágenes / Renders)</code></td><td>.png, .jpg, .jpeg, .webp, .tiff</td><td>Registrar imágenes o renders sueltos terminados en .pdf.</td></tr>
                         <tr><td><code>INF / MEM (Informes/Memorias)</code></td><td>.pdf, .xlsx, .docx, .html</td><td>Asignar extensiones de video o modelos tridimensionales.</td></tr>
-                        <tr><td><code>ACT / CON / BEP / OC</code></td><td>.pdf</td><td>Cualquier formato que no sea lectura fija contractual firmada.</td></tr>
+                        <tr><td><code>REP / ACT / CON / BEP / OC</code></td><td>.pdf</td><td>Cualquier formato que no sea lectura fija contractual / evidencia inmutable.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -1049,20 +1049,30 @@
 
         <!-- CAPÍTULO 14 -->
         <section class="manual-chapter" id="capturas">
-            <h2>14. Capturas e Informes Técnicos PDF</h2>
-            <p>El CDE estandariza la comunicación técnica entre revisores y modeladores mediante informes consolidados en PDF:</p>
+            <h2>14. Centro de Capturas, Anotaciones e Informes REP (v3.3)</h2>
+            <p>A partir de la <strong>Versión 3.3</strong>, la captura y anotación de evidencias funciona de manera unificada para <strong>todos los usuarios y todos los formatos</strong> (<code>IFC</code>, <code>PDF</code>, <code>Imagen</code>, <code>Video</code> y pantallazos pegados con <code>Ctrl + V</code>), sin modificar ningún archivo original:</p>
+
             <ol>
-                <li>Presiona <strong>"📸 Capturar"</strong> en la barra superior o haz clic derecho sobre el modelo y selecciona <em>Tomar Captura de Pantalla</em>.</li>
-                <li>Aparecerá el botón <strong>"📋 Observación (N)"</strong> indicando las capturas guardadas en la bandeja.</li>
-                <li>Al abrir el modal, describe el Asunto y el Detalle Técnico de la incidencia o modificación requerida.</li>
-                <li>Al presionar <strong>"🚀 Publicar en CDE"</strong>, el sistema compila un <strong>Informe Técnico Oficial en PDF</strong> (Tamaño Carta, paginación automática) con membrete corporativo, fecha, autor y fotos maquetadas, guardándolo en <code>02_SHARED / 03_Informes_Interferencias</code> y notificando al equipo por correo.</li>
+                <li><strong>Capturar desde cualquier visor:</strong>
+                    <ul>
+                        <li>En el <strong>visor 3D IFC</strong>: presiona <strong>"📸 Capturar"</strong> en la barra superior (o clic derecho sobre el modelo).</li>
+                        <li>En <strong>PDF, Imagen o Video</strong>: presiona <strong>"📸 Capturar / Anotar"</strong> en la cabecera del visor. (Si el navegador bloquea la captura directa por CORS, toma un pantallazo y pégalo con <code>Ctrl + V</code>).</li>
+                    </ul>
+                </li>
+                <li><strong>Bandeja Global Persistente (<code>📎 Bandeja de Capturas y Notas</code>):</strong> Ubicada justo debajo del <em>Hilo de Interacción Técnica</em>. Las capturas <strong>no se pierden</strong> al cerrar el visor ni al cerrar el modal con la <code>✕</code>, y se respaldan automáticamente en <code>localStorage</code> para sobrevivir a recargas accidentales (<code>F5</code>). Para quitar una captura individual, usa su botón <code>✕</code>.</li>
+                <li><strong>Editor de Anotaciones en 2 Capas (<code>✏️</code>):</strong> Al abrir una miniatura se despliega el lienzo de 2 capas (capa inferior protegida con la captura original + capa superior editable) con <strong>marcador, resaltador, línea, flecha, círculo, texto, borrador, selector de color/grosor, deshacer (<code>Ctrl + Z</code>) y limpiar</strong>, además de un campo de nota específica por captura.</li>
+                <li><strong>Emisión del Informe PDF Inmutable (<code>REP</code>):</strong> Escribe el <em>Asunto</em> y el <em>Detalle Técnico</em> general y pulsa <strong>"🚀 Publicar en CDE"</strong>. El sistema compila un PDF multipágina con nomenclatura ISO 19650 (tipo <strong><code>REP</code></strong>) y actualiza los tres frentes: <strong>Hilo de Interacción</strong> (asunto y enlace), <strong>Bitácora</strong> (nombre exacto y fecha) y <strong>Bandeja de Entregables</strong> (archivo en Drive).</li>
             </ol>
+
+            <div class="card-alert">
+                <strong>Inmutabilidad de Informes <code>REP</code>:</strong> Una vez publicado, un informe <code>REP</code> aparece marcado con <code>🔒 Inmutable</code>. No dispone de casilla de lote, <em>Reemplazar</em>, <em>Promover</em> ni <em>Archivar</em>. Para responder a una observación, el Modelador o SuperAdmin utiliza <strong><code>📸 Responder</code></strong> (que genera un nuevo PDF de subsanación vinculado) o <strong><code>⚠️ OC</code></strong> para escalarlo a Orden de Cambio.
+            </div>
         </section>
 
         <!-- CAPÍTULO 15 -->
         <section class="manual-chapter" id="retiro-archived">
             <h2>15. Retiro a Histórico (04_ARCHIVED — Individual y Lote)</h2>
-            <p>Cuando uno o varios entregables quedan obsoletos o pierden vigencia técnica, pueden retirarse de las listas activas mediante retiro individual o por lote:</p>
+            <p>Cuando uno o varios entregables quedan obsoletos o pierden vigencia técnica, pueden retirarse de las listas activas mediante retiro individual o por lote (<strong>excepto</strong> informes <code>REP</code> inmutables):</p>
 
             <div class="table-responsive">
                 <table class="manual-table">
@@ -1095,11 +1105,11 @@
 
         <!-- CAPÍTULO 16 -->
         <section class="manual-chapter" id="actas">
-            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR (v3.2)</h2>
-            <p>La <strong>Versión 3.2</strong> separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
+            <h2>16. Actas de Recibo, Firma Digital y Bitácora QR</h2>
+            <p>La plataforma separa rigurosamente la gestión de observaciones frente a la suscripción formal de entrega, y vincula el código QR del Acta a un <strong>Certificado Inmutable de Bitácora Completa</strong> alojado en Google Drive:</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Doble Custodia Documental y Verificación por QR en Drive (v3.2)</h4>
+                <h4>Doble Custodia Documental y Verificación por QR en Drive</h4>
                 <svg width="100%" height="155" viewBox="0 0 720 155" style="margin: 0 auto; display: block;">
                     <rect x="20" y="20" width="280" height="55" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
                     <text x="160" y="43" fill="#ef4444" font-size="11" font-weight="bold" text-anchor="middle">🚨 Solicitar Ajustes Técnicos</text>
@@ -1123,7 +1133,7 @@
             <h3>16.1. Solicitud de Ajustes Técnicos (Sin Rúbrica)</h3>
             <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites notariales innecesarios.</p>
 
-            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora (v3.2)</h3>
+            <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora</h3>
             <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, ejecutando un proceso transaccional bloqueado contra doble clic en dos etapas:</p>
             <ol>
                 <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el lienzo digital.</li>
@@ -1143,7 +1153,7 @@
                 <li><strong>Plantillas BEP en Proyectos Existentes:</strong> Desde el botón <code>⚙️ Editar BEP / TIDP</code>, los proyectos creados sin BEP pueden precargar cualquiera de las plantillas corporativas (indicando fecha de inicio y plazo en días).</li>
                 <li><strong>Filtros, Visor Directo y Rondas de Ajuste:</strong> La matriz TIDP permite filtrar por <em>Fase</em>, <em>Disciplina</em> y <em>Estado</em>, abrir cada archivo en el visor con un clic, consultar los <strong>Entregables Auxiliares (<code>+N</code>)</strong> y monitorear en vivo las <strong>Rondas de Ajuste</strong> consumidas frente al límite del BEP.</li>
                 <li><strong>Cruce Automático y Tablero KPI:</strong> El CDE compara la raíz ISO (5 campos) de cada hito programado contra los entregables activos en la bitácora, calculando el avance global, cumplimiento a tiempo y alertas de retraso.</li>
-                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC (Tamaño Carta con firma bilateral y Hash SHA-256) y se recalibran automáticamente las fechas límite del cronograma.</li>
+                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico o desde un informe <code>REP</code> a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC (Tamaño Carta con firma bilateral y Hash SHA-256) y se recalibran automáticamente las fechas límite del cronograma.</li>
             </ul>
         </section>
 
@@ -1164,7 +1174,7 @@
             <h2>19. Propiedad Intelectual y Licenciamiento</h2>
             <p>El Entorno Común de Datos (CDE) es una plataforma tecnológica desarrollada y administrada de forma exclusiva por <strong>InnovArqZ Soluciones Integrales</strong> (&copy; 2026).</p>
             <ul>
-                <li><strong>Titularidad:</strong> La arquitectura funcional, los módulos de automatización de nomenclatura ISO 19650-2, la autenticación OTP, la gestión de la bandeja acoplable y los visores OpenBIM pertenecen a InnovArqZ Soluciones Integrales.</li>
+                <li><strong>Titularidad:</strong> La arquitectura funcional, los módulos de automatización de nomenclatura ISO 19650-2, la autenticación OTP, la gestión de la bandeja acoplable, el anotador en 2 capas y los visores OpenBIM pertenecen a InnovArqZ Soluciones Integrales.</li>
                 <li><strong>Licencia de Uso:</strong> El acceso otorgado a clientes, consultores y contratistas constituye una autorización técnica limitada a los proyectos y alcances estipulados por contrato. Queda prohibida la reproducción, duplicación o ingeniería inversa no autorizada.</li>
                 <li><strong>Gobernanza Profesional:</strong> La supervisión y validez técnica del entorno cuenta con el aval de la Dirección General de InnovArqZ Soluciones Integrales — Arq. James Ramiro Zúñiga Caipe.</li>
             </ul>
