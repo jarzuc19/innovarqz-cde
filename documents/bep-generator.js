@@ -2,7 +2,7 @@
  * ============================================================================
  * MÓDULO GENERADOR DE PLAN DE EJECUCIÓN BIM (BEP / TIDP) - ISO 19650-2
  * Archivo: documents/bep-generator.js
- * Versión: 3.2 (Formato Carta unificado + Membrete + SHA-256 visible) - InnovArqZ
+ * Versión: 3.3 (Formato Carta unificado + Membrete + SHA-256 visible) - InnovArqZ
  * ============================================================================
  */
 
