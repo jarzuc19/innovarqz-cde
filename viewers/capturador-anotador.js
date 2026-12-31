@@ -377,6 +377,8 @@ function abrirEditorAnotacion(index) {
 
 function cerrarEditorAnotacion() {
     const modal = document.getElementById("modalAnotadorCaptura");
+    const txtFloat = document.getElementById("anotadorTextoFlotante");
+    if (txtFloat) txtFloat.remove();
     if (modal) modal.style.display = "none";
     anotadorIndexActual = -1;
     anotadorDibujando = false;
@@ -428,21 +430,9 @@ function anotadorPointerDown(e) {
     const pos = obtenerPosicionCanvas(e);
 
     if (anotadorHerramienta === "texto") {
-        const txt = prompt("Escribe la nota o etiqueta para colocar sobre la imagen:");
-        if (txt && txt.trim()) {
-            ctxDibujo.save();
-            ctxDibujo.globalCompositeOperation = "source-over";
-            ctxDibujo.globalAlpha = 1.0;
-            const fontSize = Math.max(15, anotadorGrosor * 4);
-            ctxDibujo.font = `bold ${fontSize}px sans-serif`;
-            const metrics = ctxDibujo.measureText(txt.trim());
-            ctxDibujo.fillStyle = "rgba(15, 23, 42, 0.78)";
-            ctxDibujo.fillRect(pos.x - 4, pos.y - fontSize, metrics.width + 8, fontSize + 8);
-            ctxDibujo.fillStyle = anotadorColor;
-            ctxDibujo.fillText(txt.trim(), pos.x, pos.y);
-            ctxDibujo.restore();
-            guardarEstadoHistorialAnotador();
-        }
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        abrirInputTextoFlotante(pos, e.clientX, e.clientY);
         return;
     }
 
@@ -472,6 +462,78 @@ function anotadorPointerDown(e) {
         ctxDibujo.beginPath();
         ctxDibujo.moveTo(pos.x, pos.y);
     }
+}
+
+function abrirInputTextoFlotante(posCanvas, clientX, clientY) {
+    const previo = document.getElementById("anotadorTextoFlotante");
+    if (previo) previo.remove();
+
+    const wrap = document.createElement("div");
+    wrap.id = "anotadorTextoFlotante";
+    wrap.style.cssText = `
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 100100;
+        background: #0f172a;
+        border: 1px solid #38bdf8;
+        border-radius: 10px;
+        padding: 12px;
+        width: min(90vw, 320px);
+        box-shadow: 0 12px 32px rgba(0,0,0,0.75);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    `;
+
+    wrap.innerHTML = `
+        <small style="color:#38bdf8; font-weight:bold;">T Texto sobre la captura</small>
+        <input type="text" id="inputTextoAnotador" placeholder="Escribe la etiqueta..." style="width:100%; padding:8px; border-radius:6px; background:#020617; color:#fff; border:1px solid #334155; font-size:0.88rem;">
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" id="btnCancelTextoAnotador" style="padding:5px 12px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#cbd5e1; font-size:0.78rem; cursor:pointer;">Cancelar</button>
+            <button type="button" id="btnOkTextoAnotador" style="padding:5px 12px; border-radius:6px; border:none; background:#10b981; color:#fff; font-weight:bold; font-size:0.78rem; cursor:pointer;">Aceptar</button>
+        </div>
+    `;
+
+    document.body.appendChild(wrap);
+
+    const input = document.getElementById("inputTextoAnotador");
+    const btnCancel = document.getElementById("btnCancelTextoAnotador");
+    const btnOk = document.getElementById("btnOkTextoAnotador");
+
+    const cerrar = () => {
+        wrap.remove();
+        anotadorDibujando = false;
+    };
+
+    const estampar = () => {
+        const txt = (input.value || "").trim();
+        if (txt && ctxDibujo) {
+            ctxDibujo.save();
+            ctxDibujo.globalCompositeOperation = "source-over";
+            ctxDibujo.globalAlpha = 1.0;
+            const fontSize = Math.max(15, anotadorGrosor * 4);
+            ctxDibujo.font = `bold ${fontSize}px sans-serif`;
+            const metrics = ctxDibujo.measureText(txt);
+            ctxDibujo.fillStyle = "rgba(15, 23, 42, 0.78)";
+            ctxDibujo.fillRect(posCanvas.x - 4, posCanvas.y - fontSize, metrics.width + 8, fontSize + 8);
+            ctxDibujo.fillStyle = anotadorColor;
+            ctxDibujo.fillText(txt, posCanvas.x, posCanvas.y);
+            ctxDibujo.restore();
+            guardarEstadoHistorialAnotador();
+        }
+        cerrar();
+    };
+
+    btnCancel.onclick = cerrar;
+    btnOk.onclick = estampar;
+    input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); estampar(); }
+        if (ev.key === "Escape") { ev.preventDefault(); cerrar(); }
+    });
+
+    setTimeout(() => input.focus(), 60);
 }
 
 function anotadorPointerMove(e) {
@@ -668,6 +730,15 @@ document.addEventListener("paste", (e) => {
 
 window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        const txtFloat = document.getElementById("anotadorTextoFlotante");
+        if (txtFloat) {
+            txtFloat.remove();
+            anotadorDibujando = false;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
         const editorModal = document.getElementById("modalAnotadorCaptura");
         if (editorModal && editorModal.style.display !== "none") {
             cerrarEditorAnotacion();
