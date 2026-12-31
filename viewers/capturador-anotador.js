@@ -1,6 +1,7 @@
 // ==============================================================================
 // CENTRO DE CAPTURAS, ANOTACIÓN Y EMISIÓN DE INFORMES PDF — INNOVARQZ CDE v3.3
-// Bandeja Global Persistente (IFC, PDF, Video, Imagen), Editor Canvas 2 Capas y PDF Inmutable
+// Bandeja Global Persistente (IFC, PDF, Video, Imagen), Editor Canvas 2 Capas,
+// Texto Flotante Arrastrable y Compilador PDF Inmutable (REP)
 // ==============================================================================
 
 const CAPTURADOR_STORAGE_KEY = "innovarqz_capturas_globales_v33";
@@ -21,6 +22,9 @@ let canvasBase = null;
 let ctxBase = null;
 let canvasDibujo = null;
 let ctxDibujo = null;
+
+// Estado para texto arrastrable pendiente de fijar
+let textoArrastrableActivo = null; // { el, fijar() }
 
 // ==============================================================================
 // 1. PERSISTENCIA EN MEMORIA + LOCALSTORAGE (A PRUEBA DE F5 ACCIDENTAL)
@@ -276,7 +280,6 @@ function cerrarModalCapturasConsolidadas() {
         modal.classList.remove("modal-overlay");
         modal.classList.add("modal-hidden");
     }
-    // No se borran las capturas: persisten hasta que se borren con su X o se envíe el PDF.
 }
 
 function renderizarMiniaturasBandeja() {
@@ -334,6 +337,13 @@ function inicializarCanvasAnotador() {
     return true;
 }
 
+function limpiarTextoArrastrable() {
+    if (textoArrastrableActivo && textoArrastrableActivo.el) {
+        textoArrastrableActivo.el.remove();
+    }
+    textoArrastrableActivo = null;
+}
+
 function abrirEditorAnotacion(index) {
     const cap = capturasGlobales[index];
     if (!cap) return;
@@ -341,6 +351,7 @@ function abrirEditorAnotacion(index) {
     const modal = document.getElementById("modalAnotadorCaptura");
     if (!modal || !inicializarCanvasAnotador()) return;
 
+    limpiarTextoArrastrable();
     anotadorIndexActual = index;
     anotadorHistorial = [];
 
@@ -379,6 +390,7 @@ function cerrarEditorAnotacion() {
     const modal = document.getElementById("modalAnotadorCaptura");
     const txtFloat = document.getElementById("anotadorTextoFlotante");
     if (txtFloat) txtFloat.remove();
+    limpiarTextoArrastrable();
     if (modal) modal.style.display = "none";
     anotadorIndexActual = -1;
     anotadorDibujando = false;
@@ -412,6 +424,7 @@ function deshacerTrazoAnotador() {
 }
 
 function limpiarTrazosAnotador() {
+    limpiarTextoArrastrable();
     if (!ctxDibujo || !canvasDibujo) return;
     ctxDibujo.clearRect(0, 0, canvasDibujo.width, canvasDibujo.height);
     guardarEstadoHistorialAnotador();
@@ -432,8 +445,13 @@ function anotadorPointerDown(e) {
     if (anotadorHerramienta === "texto") {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
-        abrirInputTextoFlotante(pos, e.clientX, e.clientY);
+        abrirInputTextoFlotante(pos);
         return;
+    }
+
+    // Si había un texto flotante sin fijar y el usuario empieza a dibujar, lo fijamos primero
+    if (textoArrastrableActivo) {
+        textoArrastrableActivo.fijar();
     }
 
     anotadorDibujando = true;
@@ -464,7 +482,7 @@ function anotadorPointerDown(e) {
     }
 }
 
-function abrirInputTextoFlotante(posCanvas, clientX, clientY) {
+function abrirInputTextoFlotante(posCanvas) {
     const previo = document.getElementById("anotadorTextoFlotante");
     if (previo) previo.remove();
 
@@ -507,33 +525,181 @@ function abrirInputTextoFlotante(posCanvas, clientX, clientY) {
         anotadorDibujando = false;
     };
 
-    const estampar = () => {
+    const crearArrastrable = () => {
         const txt = (input.value || "").trim();
-        if (txt && ctxDibujo) {
-            ctxDibujo.save();
-            ctxDibujo.globalCompositeOperation = "source-over";
-            ctxDibujo.globalAlpha = 1.0;
-            const fontSize = Math.max(15, anotadorGrosor * 4);
-            ctxDibujo.font = `bold ${fontSize}px sans-serif`;
-            const metrics = ctxDibujo.measureText(txt);
-            ctxDibujo.fillStyle = "rgba(15, 23, 42, 0.78)";
-            ctxDibujo.fillRect(posCanvas.x - 4, posCanvas.y - fontSize, metrics.width + 8, fontSize + 8);
-            ctxDibujo.fillStyle = anotadorColor;
-            ctxDibujo.fillText(txt, posCanvas.x, posCanvas.y);
-            ctxDibujo.restore();
-            guardarEstadoHistorialAnotador();
-        }
         cerrar();
+        if (txt) crearTextoArrastrableEnStage(txt, posCanvas);
     };
 
     btnCancel.onclick = cerrar;
-    btnOk.onclick = estampar;
+    btnOk.onclick = crearArrastrable;
     input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") { ev.preventDefault(); estampar(); }
+        if (ev.key === "Enter") { ev.preventDefault(); crearArrastrable(); }
         if (ev.key === "Escape") { ev.preventDefault(); cerrar(); }
     });
 
     setTimeout(() => input.focus(), 60);
+}
+
+// ==============================================================================
+// ETIQUETA DE TEXTO ARRASTRABLE (MOVER LIBREMENTE ANTES DE FIJAR EN EL CANVAS)
+// ==============================================================================
+function crearTextoArrastrableEnStage(txt, posCanvas) {
+    // Si ya había otro texto flotando sin fijar, fijarlo antes de crear el nuevo
+    if (textoArrastrableActivo) {
+        textoArrastrableActivo.fijar();
+    }
+
+    const stage = canvasDibujo?.parentElement;
+    if (!stage) return;
+
+    const colorTexto = anotadorColor;
+    const fontSizeCanvas = Math.max(15, anotadorGrosor * 4);
+
+    // Convertir posición del canvas a píxeles visuales dentro del stage
+    const stageRect = stage.getBoundingClientRect();
+    const canvasRect = canvasDibujo.getBoundingClientRect();
+    const scaleX = canvasRect.width / canvasDibujo.width;
+    const scaleY = canvasRect.height / canvasDibujo.height;
+    const offsetLeft = canvasRect.left - stageRect.left;
+    const offsetTop = canvasRect.top - stageRect.top;
+
+    let initX = offsetLeft + posCanvas.x * scaleX;
+    let initY = offsetTop + posCanvas.y * scaleY - fontSizeCanvas * scaleY;
+
+    const wrapper = document.createElement("div");
+    wrapper.id = "anotadorTextoFlotanteArrastrable";
+    wrapper.style.cssText = `
+        position: absolute;
+        left: ${Math.max(4, initX)}px;
+        top: ${Math.max(4, initY)}px;
+        z-index: 30;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border: 1.5px dashed ${colorTexto};
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.85);
+        color: ${colorTexto};
+        font-family: sans-serif;
+        font-weight: bold;
+        font-size: ${Math.max(12, Math.round(fontSizeCanvas * scaleY))}px;
+        line-height: 1.2;
+        cursor: move;
+        user-select: none;
+        touch-action: none;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.55);
+        max-width: calc(100% - 8px);
+    `;
+
+    const spanTxt = document.createElement("span");
+    spanTxt.textContent = txt;
+    spanTxt.style.cssText = "white-space: nowrap; pointer-events: none;";
+
+    const btnFijar = document.createElement("button");
+    btnFijar.type = "button";
+    btnFijar.textContent = "✓ Fijar";
+    btnFijar.title = "Estampar texto en esta posición";
+    btnFijar.style.cssText = "background:#10b981; color:#fff; border:none; border-radius:4px; padding:2px 6px; font-size:11px; font-weight:bold; cursor:pointer; touch-action:manipulation;";
+
+    const btnBorrar = document.createElement("button");
+    btnBorrar.type = "button";
+    btnBorrar.textContent = "✕";
+    btnBorrar.title = "Descartar texto";
+    btnBorrar.style.cssText = "background:#ef4444; color:#fff; border:none; border-radius:4px; padding:2px 5px; font-size:11px; font-weight:bold; cursor:pointer; touch-action:manipulation;";
+
+    wrapper.appendChild(spanTxt);
+    wrapper.appendChild(btnFijar);
+    wrapper.appendChild(btnBorrar);
+    stage.appendChild(wrapper);
+
+    // Mantener dentro de los límites del stage al crear
+    const maxLeft = Math.max(0, stage.clientWidth - wrapper.offsetWidth);
+    const maxTop = Math.max(0, stage.clientHeight - wrapper.offsetHeight);
+    wrapper.style.left = `${Math.min(Math.max(0, initX), maxLeft)}px`;
+    wrapper.style.top = `${Math.min(Math.max(0, initY), maxTop)}px`;
+
+    // Lógica de arrastre con Pointer Events (funciona igual en PC y móvil/tablet)
+    let dragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    const onDown = (ev) => {
+        if (ev.target === btnFijar || ev.target === btnBorrar) return;
+        if (ev.cancelable) ev.preventDefault();
+        ev.stopPropagation();
+        dragging = true;
+        const wRect = wrapper.getBoundingClientRect();
+        dragOffsetX = ev.clientX - wRect.left;
+        dragOffsetY = ev.clientY - wRect.top;
+    };
+
+    const onMove = (ev) => {
+        if (!dragging) return;
+        if (ev.cancelable) ev.preventDefault();
+        const sRect = stage.getBoundingClientRect();
+        let nextLeft = ev.clientX - sRect.left - dragOffsetX;
+        let nextTop = ev.clientY - sRect.top - dragOffsetY;
+
+        const mLeft = Math.max(0, stage.clientWidth - wrapper.offsetWidth);
+        const mTop = Math.max(0, stage.clientHeight - wrapper.offsetHeight);
+        nextLeft = Math.min(Math.max(0, nextLeft), mLeft);
+        nextTop = Math.min(Math.max(0, nextTop), mTop);
+
+        wrapper.style.left = `${nextLeft}px`;
+        wrapper.style.top = `${nextTop}px`;
+    };
+
+    const onUp = () => {
+        dragging = false;
+    };
+
+    wrapper.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+
+    const limpiarEventos = () => {
+        wrapper.removeEventListener("pointerdown", onDown);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+    };
+
+    const fijar = () => {
+        if (!ctxDibujo || !canvasDibujo) return;
+        const cRect = canvasDibujo.getBoundingClientRect();
+        const tRect = spanTxt.getBoundingClientRect();
+
+        const xCanvas = (tRect.left - cRect.left) * (canvasDibujo.width / cRect.width);
+        const yBottomCanvas = (tRect.bottom - cRect.top) * (canvasDibujo.height / cRect.height);
+
+        ctxDibujo.save();
+        ctxDibujo.globalCompositeOperation = "source-over";
+        ctxDibujo.globalAlpha = 1.0;
+        ctxDibujo.font = `bold ${fontSizeCanvas}px sans-serif`;
+        const metrics = ctxDibujo.measureText(txt);
+        ctxDibujo.fillStyle = "rgba(15, 23, 42, 0.80)";
+        ctxDibujo.fillRect(xCanvas - 4, yBottomCanvas - fontSizeCanvas - 2, metrics.width + 8, fontSizeCanvas + 8);
+        ctxDibujo.fillStyle = colorTexto;
+        ctxDibujo.fillText(txt, xCanvas, yBottomCanvas - 2);
+        ctxDibujo.restore();
+        guardarEstadoHistorialAnotador();
+
+        limpiarEventos();
+        wrapper.remove();
+        textoArrastrableActivo = null;
+    };
+
+    const descartar = () => {
+        limpiarEventos();
+        wrapper.remove();
+        textoArrastrableActivo = null;
+    };
+
+    btnFijar.onclick = (ev) => { ev.stopPropagation(); fijar(); };
+    btnBorrar.onclick = (ev) => { ev.stopPropagation(); descartar(); };
+
+    textoArrastrableActivo = { el: wrapper, fijar, descartar };
 }
 
 function anotadorPointerMove(e) {
@@ -583,6 +749,11 @@ function dibujarPuntaFlecha(ctx, x1, y1, x2, y2, size) {
 
 function aplicarAnotacionACaptura() {
     if (anotadorIndexActual < 0 || !capturasGlobales[anotadorIndexActual]) return;
+
+    // Si hay un texto arrastrable pendiente, fijarlo automáticamente antes de fusionar las capas
+    if (textoArrastrableActivo) {
+        textoArrastrableActivo.fijar();
+    }
 
     const merged = document.createElement("canvas");
     merged.width = canvasBase.width;
@@ -734,6 +905,13 @@ window.addEventListener("keydown", (e) => {
         if (txtFloat) {
             txtFloat.remove();
             anotadorDibujando = false;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
+
+        if (textoArrastrableActivo) {
+            textoArrastrableActivo.descartar();
             e.preventDefault();
             e.stopPropagation();
             return;
