@@ -1,6 +1,6 @@
 // ==============================================================================
-// GESTOR MULTIMODAL DE VISORES (PDF, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v3.3
-// Conversión segura /preview, control de timeouts, respaldo "Abrir en Drive"
+// GESTOR MULTIMODAL DE VISORES (PDF.js CANVAS, IMÁGENES, VIDEOS, IFC) — INNOVARQZ CDE v3.3
+// Renderizado nativo PDF.js capturable, respaldo automático /preview en Google Drive
 // y puente de captura unificado hacia viewers/capturador-anotador.js
 // ==============================================================================
 let activeZoomScale = 1;
@@ -13,6 +13,12 @@ let touchStartDist = 0;
 let activeZoomTarget = null;
 let currentExternalUrl = "";
 let iframeLoadTimeoutId = null;
+
+// Estado del visor nativo PDF.js (v3.3)
+let pdfDocInstance = null;
+let pdfCurrentPage = 1;
+let pdfTotalPages = 1;
+let pdfRenderTask = null;
 
 function extraerIdDriveSeguro(url) {
     if (!url || typeof url !== "string") return "";
@@ -97,6 +103,12 @@ async function openViewerModal(driveUrl, nombreArchivo) {
         return;
     }
 
+    if (ext === "pdf" && typeof pdfjsLib !== "undefined") {
+        registrarAperturaModalEnHistorial("viewerModal");
+        desplegarModalPDFCanvas(driveUrl, nombreArchivo, targetDirectUrl);
+        return;
+    }
+
     registrarAperturaModalEnHistorial("viewerModal");
     desplegarModalIframe(targetDirectUrl, nombreArchivo, esMovilPequeno);
 }
@@ -105,12 +117,127 @@ function openCurrentInExternalTab() {
     if (currentExternalUrl) window.open(currentExternalUrl, "_blank");
 }
 
+// ==============================================================================
+// VISOR NATIVO PDF.JS SOBRE CANVAS (100% CAPTURABLE EN PC Y MÓVIL — v3.3)
+// ==============================================================================
+async function desplegarModalPDFCanvas(driveUrl, titulo, fallbackPreviewUrl) {
+    const modal = document.getElementById("viewerModal");
+    const scalerWrapper = document.getElementById("iframeScalerWrapper");
+    const frame = document.getElementById("modalViewerFrame");
+    const imgWrapper = document.getElementById("imageViewerWrapper");
+    const ifcCont = document.getElementById("modalIfcContainer");
+    const pdfWrapper = document.getElementById("pdfCanvasWrapper");
+    const pdfBar = document.getElementById("pdfPaginationBar");
+    const loading = document.getElementById("viewerLoadingIndicator");
+    const title = document.getElementById("viewerTitle");
+    const zoomControls = document.getElementById("viewerFloatingZoomControls");
+
+    if (!modal || !pdfWrapper) {
+        desplegarModalIframe(fallbackPreviewUrl, titulo, window.innerWidth < 600);
+        return;
+    }
+
+    title.innerText = `Previsualizando: ${titulo}`;
+    limpiarTimeoutIframe();
+
+    if (scalerWrapper) scalerWrapper.style.display = "none";
+    if (frame) frame.src = "about:blank";
+    if (imgWrapper) imgWrapper.style.display = "none";
+    if (ifcCont) ifcCont.style.display = "none";
+
+    resetActiveZoom();
+    activeZoomTarget = "PDF_CANVAS";
+
+    pdfWrapper.style.display = "flex";
+    if (zoomControls) zoomControls.style.display = "flex";
+    actualizarBotonCapturaHeaderVisor(true);
+
+    actualizarProgresoVisorInterno(20, "Descargando documento PDF...");
+
+    modal.style.display = "flex";
+    modal.classList.remove("modal-hidden");
+    modal.classList.add("modal-overlay");
+
+    try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
+
+        const fileId = extraerIdDriveSeguro(driveUrl);
+        const fetchUrl = (fileId && typeof GOOGLE_DRIVE_API_KEY !== "undefined")
+            ? `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_DRIVE_API_KEY}`
+            : driveUrl;
+
+        const resp = await fetch(fetchUrl);
+        if (!resp.ok) throw new Error(`No se pudo descargar el PDF (${resp.status})`);
+
+        actualizarProgresoVisorInterno(55, "Procesando páginas con PDF.js...");
+        const arrayBuffer = await resp.arrayBuffer();
+
+        if (pdfDocInstance) {
+            try { pdfDocInstance.destroy(); } catch (e) {}
+            pdfDocInstance = null;
+        }
+
+        pdfDocInstance = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        pdfTotalPages = pdfDocInstance.numPages || 1;
+        pdfCurrentPage = 1;
+
+        const countEl = document.getElementById("pdfPageCount");
+        if (countEl) countEl.innerText = pdfTotalPages;
+        if (pdfBar) pdfBar.style.display = pdfTotalPages > 1 ? "flex" : "none";
+
+        await renderizarPaginaPDF(pdfCurrentPage);
+        actualizarProgresoVisorInterno(100, "Documento listo");
+        setTimeout(() => { if (loading) loading.style.display = "none"; }, 180);
+    } catch (err) {
+        console.warn("Fallo al renderizar con PDF.js; usando respaldo iframe de Drive:", err);
+        if (pdfWrapper) pdfWrapper.style.display = "none";
+        if (pdfBar) pdfBar.style.display = "none";
+        desplegarModalIframe(fallbackPreviewUrl, titulo, window.innerWidth < 600);
+    }
+}
+
+async function renderizarPaginaPDF(numPagina) {
+    if (!pdfDocInstance) return;
+    const canvas = document.getElementById("pdfViewerCanvas");
+    const pageEl = document.getElementById("pdfPageNum");
+    if (!canvas) return;
+
+    if (pdfRenderTask) {
+        try { pdfRenderTask.cancel(); } catch (e) {}
+    }
+
+    const page = await pdfDocInstance.getPage(numPagina);
+    const escalaBase = Math.min(2.0, window.devicePixelRatio > 1 ? 1.8 : 1.5);
+    const viewport = page.getViewport({ scale: escalaBase });
+
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+
+    const ctx = canvas.getContext("2d");
+    pdfRenderTask = page.render({ canvasContext: ctx, viewport: viewport });
+    await pdfRenderTask.promise;
+    pdfRenderTask = null;
+
+    if (pageEl) pageEl.innerText = numPagina;
+}
+
+async function cambiarPaginaPDF(delta) {
+    if (!pdfDocInstance) return;
+    const nueva = pdfCurrentPage + delta;
+    if (nueva < 1 || nueva > pdfTotalPages) return;
+    pdfCurrentPage = nueva;
+    resetActiveZoom();
+    await renderizarPaginaPDF(pdfCurrentPage);
+}
+
 function desplegarModalIframe(url, titulo, mostrarZoomControls) {
     const modal = document.getElementById("viewerModal");
     const scalerWrapper = document.getElementById("iframeScalerWrapper");
     const frame = document.getElementById("modalViewerFrame");
     const imgWrapper = document.getElementById("imageViewerWrapper");
     const ifcCont = document.getElementById("modalIfcContainer");
+    const pdfWrapper = document.getElementById("pdfCanvasWrapper");
+    const pdfBar = document.getElementById("pdfPaginationBar");
     const loading = document.getElementById("viewerLoadingIndicator");
     const title = document.getElementById("viewerTitle");
     const zoomControls = document.getElementById("viewerFloatingZoomControls");
@@ -121,6 +248,8 @@ function desplegarModalIframe(url, titulo, mostrarZoomControls) {
     limpiarTimeoutIframe();
     if (imgWrapper) imgWrapper.style.display = "none";
     if (ifcCont) ifcCont.style.display = "none";
+    if (pdfWrapper) pdfWrapper.style.display = "none";
+    if (pdfBar) pdfBar.style.display = "none";
 
     resetActiveZoom();
     activeZoomTarget = "PDF";
@@ -135,7 +264,6 @@ function desplegarModalIframe(url, titulo, mostrarZoomControls) {
     modal.classList.remove("modal-hidden");
     modal.classList.add("modal-overlay");
 
-    // Temporizador de respaldo si Google Drive tarda o bloquea la vista previa embebida
     iframeLoadTimeoutId = setTimeout(() => {
         mostrarErrorRespaldoVisor("La vista previa está tardando más de lo habitual o fue restringida por el navegador.");
     }, 12000);
@@ -160,6 +288,8 @@ function desplegarModalImagen(driveUrl, titulo) {
     const imgWrapper = document.getElementById("imageViewerWrapper");
     const imgElement = document.getElementById("modalImageViewer");
     const ifcCont = document.getElementById("modalIfcContainer");
+    const pdfWrapper = document.getElementById("pdfCanvasWrapper");
+    const pdfBar = document.getElementById("pdfPaginationBar");
     const loading = document.getElementById("viewerLoadingIndicator");
     const title = document.getElementById("viewerTitle");
     const zoomControls = document.getElementById("viewerFloatingZoomControls");
@@ -171,6 +301,8 @@ function desplegarModalImagen(driveUrl, titulo) {
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (frame) frame.src = "about:blank";
     if (ifcCont) ifcCont.style.display = "none";
+    if (pdfWrapper) pdfWrapper.style.display = "none";
+    if (pdfBar) pdfBar.style.display = "none";
 
     resetActiveZoom();
     activeZoomTarget = "IMAGE";
@@ -207,6 +339,8 @@ async function desplegarModalIFC(driveUrl, titulo) {
     const frame = document.getElementById("modalViewerFrame");
     const imgWrapper = document.getElementById("imageViewerWrapper");
     const ifcCont = document.getElementById("modalIfcContainer");
+    const pdfWrapper = document.getElementById("pdfCanvasWrapper");
+    const pdfBar = document.getElementById("pdfPaginationBar");
     const loading = document.getElementById("viewerLoadingIndicator");
     const title = document.getElementById("viewerTitle");
     const zoomControls = document.getElementById("viewerFloatingZoomControls");
@@ -218,8 +352,9 @@ async function desplegarModalIFC(driveUrl, titulo) {
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (frame) frame.src = "about:blank";
     if (imgWrapper) imgWrapper.style.display = "none";
+    if (pdfWrapper) pdfWrapper.style.display = "none";
+    if (pdfBar) pdfBar.style.display = "none";
     if (zoomControls) zoomControls.style.display = "none";
-    // Se oculta el botón de cabecera porque el visor IFC ya tiene su propio botón en la barra 3D
     actualizarBotonCapturaHeaderVisor(false);
 
     resetActiveZoom();
@@ -252,6 +387,9 @@ function closeViewerModal(triggerHistory = true) {
     const frame = document.getElementById("modalViewerFrame");
     const imgWrapper = document.getElementById("imageViewerWrapper");
     const ifcCont = document.getElementById("modalIfcContainer");
+    const pdfWrapper = document.getElementById("pdfCanvasWrapper");
+    const pdfBar = document.getElementById("pdfPaginationBar");
+    const pdfCanvas = document.getElementById("pdfViewerCanvas");
     const loading = document.getElementById("viewerLoadingIndicator");
     const zoomControls = document.getElementById("viewerFloatingZoomControls");
     const dragOverlay = document.getElementById("dragCaptureOverlay");
@@ -260,10 +398,25 @@ function closeViewerModal(triggerHistory = true) {
     if (frame) frame.src = "about:blank";
     if (scalerWrapper) scalerWrapper.style.display = "none";
     if (imgWrapper) imgWrapper.style.display = "none";
+    if (pdfWrapper) pdfWrapper.style.display = "none";
+    if (pdfBar) pdfBar.style.display = "none";
     if (zoomControls) zoomControls.style.display = "none";
     if (dragOverlay) dragOverlay.style.display = "none";
     if (loading) loading.style.display = "none";
     actualizarBotonCapturaHeaderVisor(false);
+
+    if (pdfRenderTask) {
+        try { pdfRenderTask.cancel(); } catch (e) {}
+        pdfRenderTask = null;
+    }
+    if (pdfDocInstance) {
+        try { pdfDocInstance.destroy(); } catch (e) {}
+        pdfDocInstance = null;
+    }
+    if (pdfCanvas) {
+        const ctx = pdfCanvas.getContext("2d");
+        if (ctx) ctx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+    }
 
     resetActiveZoom();
 
@@ -291,7 +444,7 @@ function setupUniversalZoomInteractions() {
     if (!container || !dragOverlay) return;
 
     container.addEventListener("wheel", (e) => {
-        if (activeZoomTarget === "IMAGE" || activeZoomTarget === "PDF") {
+        if (activeZoomTarget === "IMAGE" || activeZoomTarget === "PDF" || activeZoomTarget === "PDF_CANVAS") {
             e.preventDefault();
             const delta = e.deltaY > 0 ? -0.25 : 0.25;
             zoomActiveElement(delta);
@@ -370,6 +523,9 @@ function applyActiveTransform() {
     if (activeZoomTarget === "IMAGE") {
         const img = document.getElementById("modalImageViewer");
         if (img) img.style.transform = transformStyle;
+    } else if (activeZoomTarget === "PDF_CANVAS") {
+        const pdfCanvas = document.getElementById("pdfViewerCanvas");
+        if (pdfCanvas) pdfCanvas.style.transform = transformStyle;
     } else if (activeZoomTarget === "PDF") {
         const frame = document.getElementById("modalViewerFrame");
         if (frame) frame.style.transform = transformStyle;
