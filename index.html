@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CDE v3.3 | InnovArqZ Soluciones Integrales</title>
     <link rel="stylesheet" href="styles.css?v=3.3">
-    <link rel="stylesheet" href="viewers/viewer.css?v=3.2">
+    <link rel="stylesheet" href="viewers/viewer.css?v=3.3">
     
     <!-- Librerías Base CDE -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -603,6 +603,20 @@
                     <iframe id="modalViewerFrame" src="about:blank" frameborder="0" allow="autoplay; fullscreen"></iframe>
                 </div>
 
+                <!-- VISOR NATIVO PDF.JS SOBRE CANVAS (v3.3 — 100% CAPTURABLE) -->
+                <div id="pdfCanvasWrapper" class="viewer-item" style="display: none; flex-direction: column; align-items: center; justify-content: flex-start; overflow: auto; background: #0b1120; padding: 12px 8px 60px 8px;">
+                    <canvas id="pdfViewerCanvas" style="max-width: 100%; height: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.6); border-radius: 4px; background: #fff;"></canvas>
+                </div>
+
+                <!-- BARRA DE PAGINACIÓN PDF.JS -->
+                <div id="pdfPaginationBar" style="display: none; position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 26; background: rgba(15, 23, 42, 0.94); border: 1px solid #334155; padding: 5px 12px; border-radius: 20px; align-items: center; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.5);">
+                    <button type="button" class="btn-secondary" style="padding: 3px 10px; font-size: 0.74rem;" onclick="cambiarPaginaPDF(-1)">◀ Anterior</button>
+                    <span style="font-size: 0.76rem; color: #f8fafc; font-weight: bold;">
+                        Pág. <span id="pdfPageNum">1</span> / <span id="pdfPageCount">1</span>
+                    </span>
+                    <button type="button" class="btn-secondary" style="padding: 3px 10px; font-size: 0.74rem;" onclick="cambiarPaginaPDF(1)">Siguiente ▶</button>
+                </div>
+
                 <div id="imageViewerWrapper" class="viewer-item image-zoom-wrapper" style="display: none;">
                     <img id="modalImageViewer" src="" alt="Previsualización Render / Imagen" draggable="false">
                 </div>
@@ -946,6 +960,15 @@
             
             <form id="formCapturaConsolidada" style="margin-top: 12px;">
                 <label><small>Evidencias Capturadas en el Recorrido (<span id="capturasCountLabel">0</span>):</small></label>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px 0;">
+                    <button type="button" class="btn-secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: #38bdf8; color: #38bdf8;" onclick="pegarCapturaDesdePortapapeles()">
+                        📋 Pegar captura (PC)
+                    </button>
+                    <button type="button" class="btn-secondary" style="font-size: 0.72rem; padding: 4px 10px; border-color: #10b981; color: #10b981;" onclick="document.getElementById('inputSubirCapturaMovil').click()">
+                        🖼️ Subir imagen / pantallazo
+                    </button>
+                    <input type="file" id="inputSubirCapturaMovil" accept="image/*" style="display: none;" onchange="manejarSubidaCapturaArchivo(event)">
+                </div>
                 <div id="galeriaThumbsContainer" style="display: flex; gap: 8px; overflow-x: auto; padding: 8px 4px; margin-bottom: 10px; background: rgba(15,23,42,0.6); border-radius: 6px; min-height: 90px; align-items: center;"></div>
 
                 <label><small>Asunto / Resumen de la Observación:</small></label>
@@ -1501,10 +1524,10 @@
     <script src="viewers/capturador-anotador.js?v=3.3"></script>
     <script src="viewers/viewer-ifc.js?v=3.3"></script>
     <script src="viewers/viewer-manager.js?v=3.3"></script>
-    <script src="documents/acta-generator.js?v=3.2"></script>
-    <script src="documents/bep-generator.js?v=3.2"></script>
-    <script src="documents/oc-generator.js?v=3.2"></script>
-    <script src="modules/tidp-kpi-engine.js?v=3.2"></script>
+    <script src="documents/acta-generator.js?v=3.3"></script>
+    <script src="documents/bep-generator.js?v=3.3"></script>
+    <script src="documents/oc-generator.js?v=3.3"></script>
+    <script src="modules/tidp-kpi-engine.js?v=3.3"></script>
     <script src="app.js?v=3.3"></script>
 </body>
 </html>
