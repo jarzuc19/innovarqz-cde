@@ -60,7 +60,7 @@ function actualizarContadorBandejaGlobal() {
 }
 
 // ==============================================================================
-// 2. ENTRADA UNIFICADA DE CAPTURAS (IFC, PDF, VIDEO, IMAGEN O CTRL+V)
+// 2. ENTRADA UNIFICADA DE CAPTURAS (IFC, PDF, VIDEO, IMAGEN, PORTAPAPELES O ARCHIVO)
 // ==============================================================================
 function agregarCapturaGlobal({ dataUrl, origen = "VISOR", archivo = "Entregable", detalle = "", tipo = "IMAGEN" }) {
     if (!dataUrl) return null;
@@ -156,13 +156,13 @@ function capturarDesdeVisorActivo(opciones = {}) {
             if (idx !== null) abrirEditorAnotacion(idx);
             return;
         } catch (err) {
-            alert("⚠️ El navegador bloqueó la captura directa del video por permisos CORS. Puedes tomar un pantallazo y pegarlo con Ctrl + V dentro de la Bandeja de Capturas.");
+            alert("⚠️ El navegador bloqueó la captura directa del video por permisos CORS. Puedes tomar un pantallazo y pegarlo con Ctrl + V o subirlo en la Bandeja de Capturas.");
             return;
         }
     }
 
     // 4. Si hay una <img> activa
-    const imgEl = document.querySelector("#viewerModal img#viewerImage, #modalImageContainer img");
+    const imgEl = document.querySelector("#viewerModal img#modalImageViewer, #viewerModal img#viewerImage, #modalImageContainer img");
     if (imgEl && imgEl.offsetParent !== null) {
         try {
             const c = document.createElement("canvas");
@@ -181,12 +181,79 @@ function capturarDesdeVisorActivo(opciones = {}) {
             if (idx !== null) abrirEditorAnotacion(idx);
             return;
         } catch (err) {
-            alert("⚠️ No se pudo copiar la imagen por CORS. Puedes pegarla con Ctrl + V en la Bandeja de Capturas.");
+            alert("⚠️ No se pudo copiar la imagen por CORS. Puedes pegarla con Ctrl + V o subirla en la Bandeja de Capturas.");
             return;
         }
     }
 
-    alert("ℹ️ No hay un lienzo capturable activo. También puedes pegar cualquier pantallazo con Ctrl + V dentro de la Bandeja de Capturas.");
+    // 5. Respaldo si el PDF/Video se está viendo en el iframe externo de Google Drive
+    const iframeDrive = document.querySelector("#iframeScalerWrapper iframe");
+    if (iframeDrive && iframeDrive.offsetParent !== null) {
+        alert("ℹ️ Este archivo se muestra en la vista previa externa de Google Drive y el navegador impide capturarlo directamente.\n\nToma un pantallazo y pégalo con Ctrl + V (en PC) o súbelo con '🖼️ Subir imagen / pantallazo' dentro de la Bandeja de Capturas y Notas.");
+        return;
+    }
+
+    alert("ℹ️ No hay un lienzo capturable activo. También puedes pegar cualquier pantallazo con Ctrl + V o subir una imagen dentro de la Bandeja de Capturas.");
+}
+
+// Botón "📋 Pegar captura (PC)" dentro del modal de la bandeja
+async function pegarCapturaDesdePortapapeles() {
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+        alert("ℹ️ Tu navegador no permite leer el portapapeles desde un botón. Presiona Ctrl + V directamente sobre la página o usa '🖼️ Subir imagen / pantallazo'.");
+        return;
+    }
+
+    try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+            const imgType = item.types.find(t => t.startsWith("image/"));
+            if (imgType) {
+                const blob = await item.getType(imgType);
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const idx = agregarCapturaGlobal({
+                        dataUrl: ev.target.result,
+                        origen: "Pantallazo (Portapapeles)",
+                        archivo: "Captura_Portapapeles.png",
+                        detalle: "",
+                        tipo: "IMAGEN"
+                    });
+                    if (idx !== null) abrirEditorAnotacion(idx);
+                };
+                reader.readAsDataURL(blob);
+                return;
+            }
+        }
+        alert("ℹ️ No se encontró ninguna imagen en el portapapeles. Toma primero una captura (ej. Win + Shift + S) e inténtalo de nuevo.");
+    } catch (err) {
+        console.warn("Permiso de portapapeles denegado o no disponible:", err);
+        alert("ℹ️ No se pudo acceder al portapapeles. Puedes pegar la imagen presionando Ctrl + V o usar '🖼️ Subir imagen / pantallazo'.");
+    }
+}
+
+// Botón "🖼️ Subir imagen / pantallazo" (ideal para Android/iOS)
+function manejarSubidaCapturaArchivo(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+        alert("⚠️ Selecciona un archivo de imagen válido (.png, .jpg, .jpeg, .webp).");
+        event.target.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const idx = agregarCapturaGlobal({
+            dataUrl: ev.target.result,
+            origen: "Imagen / Pantallazo",
+            archivo: file.name || "Captura.png",
+            detalle: "",
+            tipo: "IMAGEN"
+        });
+        if (idx !== null) abrirEditorAnotacion(idx);
+    };
+    reader.readAsDataURL(file);
+    event.target.value = "";
 }
 
 // ==============================================================================
@@ -218,7 +285,7 @@ function renderizarMiniaturasBandeja() {
     if (!container) return;
 
     if (capturasGlobales.length === 0) {
-        container.innerHTML = `<div style="color:#94a3b8; font-size:0.8rem; padding:18px; text-align:center;">No hay capturas aún. Captura desde el visor IFC, PDF, video, imagen o pega un pantallazo con <strong>Ctrl + V</strong>.</div>`;
+        container.innerHTML = `<div style="color:#94a3b8; font-size:0.8rem; padding:18px; text-align:center;">No hay capturas aún. Captura desde el visor IFC, PDF, video, imagen, pega un pantallazo con <strong>Ctrl + V</strong> o usa <strong>Subir imagen / pantallazo</strong>.</div>`;
         return;
     }
 
@@ -369,7 +436,6 @@ function anotadorPointerDown(e) {
             const fontSize = Math.max(15, anotadorGrosor * 4);
             ctxDibujo.font = `bold ${fontSize}px sans-serif`;
             const metrics = ctxDibujo.measureText(txt.trim());
-            // Fondo sutil para garantizar legibilidad sobre cualquier plano/modelo
             ctxDibujo.fillStyle = "rgba(15, 23, 42, 0.78)";
             ctxDibujo.fillRect(pos.x - 4, pos.y - fontSize, metrics.width + 8, fontSize + 8);
             ctxDibujo.fillStyle = anotadorColor;
@@ -515,7 +581,6 @@ async function compilarInformePdfCapturas(asunto, descripcion, nombreArchivoPdf)
     const pageW = doc.internal.pageSize.getWidth();
     const margin = 14;
 
-    // Portada / Encabezado
     doc.setFontSize(15);
     doc.setTextColor(15, 23, 42);
     doc.text("INFORME DE OBSERVACIONES Y EVIDENCIAS", margin, 20);
@@ -538,7 +603,6 @@ async function compilarInformePdfCapturas(asunto, descripcion, nombreArchivoPdf)
     const descLines = doc.splitTextToSize(descripcion || "Sin descripción adicional.", pageW - margin * 2);
     doc.text(descLines, margin, 60);
 
-    // Capturas anotadas (1 por página para máxima legibilidad)
     capturasGlobales.forEach((cap, idx) => {
         doc.addPage();
         doc.setFontSize(11);
