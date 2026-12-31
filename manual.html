@@ -427,12 +427,12 @@
         <div class="sidebar-sub">Estándar CDE ISO 19650 — v3.3 (2026)</div>
 
         <div class="search-box">
-            <input type="text" id="manualSearch" placeholder="Buscar REP, anotador, capturas, token, lote..." onkeyup="filterManual()">
+            <input type="text" id="manualSearch" placeholder="Buscar informes, capturas, roles, planos..." onkeyup="filterManual()">
         </div>
 
         <ul class="nav-sections" id="sidebarLinks">
-            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Arquitectura v3.3</a></li>
-            <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro OTP y cde-admin</a></li>
+            <li><a href="#intro" onclick="closeSidebarOnMobile()">1. Introducción y Novedades v3.3</a></li>
+            <li><a href="#seguridad-otp" onclick="closeSidebarOnMobile()">2. Acceso Seguro OTP y Panel Administrativo</a></li>
             <li><a href="#roles" onclick="closeSidebarOnMobile()">3. Matriz de Roles, Contadores y Búsqueda</a></li>
             <li><a href="#cde-cycle" onclick="closeSidebarOnMobile()">4. Ciclo de Información ISO 19650</a></li>
             <li><a href="#nomenclatura" onclick="closeSidebarOnMobile()">5. Codificación Oficial (6 Campos)</a></li>
@@ -461,28 +461,27 @@
 
         <!-- CAPÍTULO 1 -->
         <section class="manual-chapter" id="intro">
-            <h2>1. Introducción y Arquitectura v3.3</h2>
+            <h2>1. Introducción y Novedades v3.3</h2>
             <p>El Entorno Común de Datos (CDE) de <strong>InnovArqZ Soluciones Integrales</strong> centraliza la gestión, revisión, auditoría y entrega de documentación técnica multidisciplinar en proyectos de consultoría BIM/CIM, arquitectura e ingeniería civil.</p>
-            <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, garantizando el cumplimiento estricto del estándar internacional <strong>ISO 19650-2</strong>.</p>
-           <div class="card-tip">
+            <p>Constituye la <strong>"Única Fuente de Verdad"</strong> del proyecto, reemplazando cadenas informales de mensajería y correos dispersos, y garantizando el cumplimiento del estándar internacional <strong>ISO 19650-2</strong>.</p>
+            <div class="card-tip">
                 <strong>Novedades Clave Versión 3.3:</strong>
                 <ul style="margin-top:6px; margin-bottom:0;">
-                    <li><strong>Centro de Capturas y Notas Transversal (<code>viewers/capturador-anotador.js</code>):</strong> Un único botón fijo debajo del Hilo de Interacción Técnica (<code>📎 Bandeja de Capturas y Notas</code>) reúne evidencias de <strong>IFC, PDF, Video, Imagen</strong>, pantallazos pegados con <code>Ctrl + V</code> / <code>📋 Pegar captura (PC)</code> y archivos subidos desde <code>🖼️ Subir imagen / pantallazo</code> (Android/iOS). Persiste al cerrar el visor o el modal y sobrevive a recargas accidentales (<code>F5</code>) mediante <code>localStorage</code> hasta emitirse el PDF.</li>
-                    <li><strong>Visor Nativo PDF.js sobre <code>&lt;canvas&gt;</code>:</strong> Los documentos PDF se renderizan localmente con barra de paginación (<em>Anterior / Siguiente</em>) y zoom, permitiendo capturar cualquier página con un solo clic en PC y móvil. Si un archivo falla al descargarse, cae automáticamente en la vista previa externa de Google Drive.</li>
-                    <li><strong>Editor de Anotaciones en 2 Capas (<code>&lt;canvas&gt;</code> HTML5):</strong> Permite dibujar <strong>marcador, resaltador, línea, flecha, círculo, borrador</strong> (con <code>Ctrl + Z</code> para deshacer) y añadir <strong>texto flotante arrastrable</strong> (que se ubica libremente con el dedo o el mouse y se fija con <code>✓ Fijar</code>) sobre una capa superior independiente, sin dañar nunca la captura original ni alterar el archivo en Google Drive.</li>
-                    <li><strong>Informes <code>REP</code> Inmutables (Trazabilidad ISO 19650):</strong> Los informes PDF compilados desde la bandeja de capturas se nombran bajo el tipo documental <strong><code>REP</code></strong>. Quedan bloqueados contra reemplazo, promoción y archivado (<code>🔒 Inmutable</code>), y permiten al Modelador/SuperAdmin emitir una respuesta con nueva evidencia (<code>📸 Responder</code>) o escalar a Orden de Cambio (<code>⚠️ OC</code>).</li>
-                    <li><strong>Arquitectura Modular y Depuración CSS:</strong> Se separaron limpiamente las hojas de estilo entre el CDE general (<code>styles.css</code>) y los visores/anotador (<code>viewers/viewer.css</code>), retirando la lógica duplicada de capturas de <code>viewer-ifc.js</code>.</li>
+                    <li><strong>Centro de Capturas y Notas Unificado:</strong> Un único botón fijo debajo del Hilo de Interacción Técnica (<code>📎 Bandeja de Capturas y Notas</code>) reúne evidencias de <strong>Modelos 3D, Planos PDF, Videos, Imágenes</strong>, pantallazos pegados directamente desde el computador y fotos o capturas subidas desde el celular. Todo se conserva aunque cierres el visor o recargues la página accidentalmente, hasta que emitas el informe final.</li>
+                    <li><strong>Visor de Planos PDF Integrado:</strong> Los documentos PDF se abren directamente dentro de la plataforma con controles de cambio de página y zoom, permitiendo capturar cualquier vista con un solo clic en computador o celular. Si un documento tarda demasiado o no logra mostrarse en línea, la plataforma ofrece acceso directo a su vista en Google Drive.</li>
+                    <li><strong>Editor de Anotaciones sobre Capturas:</strong> Incluye herramientas de <strong>marcador, resaltador, línea, flecha, círculo, borrador</strong> (con opción de deshacer) y <strong>texto movible</strong> que puedes arrastrar con el dedo o el ratón hasta el punto exacto antes de fijarlo, sin alterar nunca el archivo original del proyecto.</li>
+                    <li><strong>Informes de Observaciones Inmutables (<code>REP</code>):</strong> Los informes PDF generados desde la bandeja de capturas se archivan automáticamente como registros permanentes (<code>🔒 Inmutable</code>). No pueden reemplazarse, promoverse ni archivarse, garantizando trazabilidad completa. Sobre ellos, el Modelador o Administrador puede emitir una respuesta con nueva evidencia (<code>📸 Responder</code>) o escalar el requerimiento a una Orden de Cambio (<code>⚠️ OC</code>).</li>
                 </ul>
             </div>
         </section>
 
         <!-- CAPÍTULO 2 -->
         <section class="manual-chapter" id="seguridad-otp">
-            <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y cde-admin</h2>
-            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la plataforma utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP — One-Time Password)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
+            <h2>2. Acceso Seguro por Token OTP (6 Dígitos) y Panel Administrativo</h2>
+            <p>Para proteger la integridad de los modelos y la confidencialidad contractual bajo ISO 19650, la plataforma utiliza un protocolo de autenticación por <strong>Token Dinámico de Un Solo Uso (OTP)</strong> con <strong>autovalidación al completar el sexto dígito</strong>.</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
-                <h4>Flujo de Autenticación de Doble Verificación (OTP v3.3)</h4>
+                <h4>Flujo de Autenticación de Doble Verificación (OTP)</h4>
                 <svg width="100%" height="105" viewBox="0 0 740 105" style="margin: 0 auto; display: block;">
                     <rect x="10" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
                     <text x="90" y="47" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">1. Correo Registrado</text>
@@ -493,14 +492,14 @@
 
                     <rect x="205" y="22" width="165" height="60" rx="6" fill="#1e293b" stroke="#d97706" stroke-width="1.5"/>
                     <text x="287" y="47" fill="#d97706" font-size="11" font-weight="bold" text-anchor="middle">2. Token 6 Dígitos</text>
-                    <text x="287" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Envío vía Brevo • Vigencia 10m</text>
+                    <text x="287" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Envío por correo • Vigencia 10m</text>
 
                     <path d="M 375 52 L 400 52" stroke="#64748b" stroke-width="2"/>
                     <polygon points="400,48 405,52 400,56" fill="#64748b"/>
 
                     <rect x="405" y="22" width="160" height="60" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
                     <text x="485" y="47" fill="#10b981" font-size="11" font-weight="bold" text-anchor="middle">3. Autovalidación</text>
-                    <text x="485" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Disparo al 6.º dígito / Quema</text>
+                    <text x="485" y="64" fill="#94a3b8" font-size="8.5" text-anchor="middle">Disparo al 6.º dígito</text>
 
                     <path d="M 570 52 L 595 52" stroke="#64748b" stroke-width="2"/>
                     <polygon points="595,48 600,52 595,56" fill="#64748b"/>
@@ -512,13 +511,13 @@
             </div>
 
             <ol>
-                <li><strong>Solicitud del Código:</strong> Ingresa tu correo electrónico autorizado y presiona <strong>"📩 Enviar Token de Acceso (6 dígitos)"</strong>. El servidor verifica que tu cuenta esté activa en el directorio del CDE.</li>
+                <li><strong>Solicitud del Código:</strong> Ingresa tu correo electrónico autorizado y presiona <strong>"📩 Enviar Token de Acceso (6 dígitos)"</strong>. El sistema verifica que tu cuenta esté activa en el directorio del CDE.</li>
                 <li><strong>Recepción y Vigencia:</strong> Recibirás un correo institucional con un código numérico aleatorio de 6 dígitos válido por <strong>10 minutos</strong>.</li>
-                <li><strong>Autovalidación de Un Solo Uso:</strong> Al digitar o pegar los <strong>6 dígitos completos</strong>, el campo se bloquea brevemente y ejecuta automáticamente la verificación (el botón <strong>"🔓 Verificar e Ingresar"</strong> sigue visible como respaldo). Una vez validado, el código se destruye de inmediato en caché.</li>
-                <li><strong>Cierre Seguro de Sesión:</strong> La sesión permanece activa únicamente mientras la pestaña del navegador esté abierta (<code>sessionStorage</code>). Al terminar tu jornada o usar equipos compartidos, presiona el botón <strong>"🚪 Salir"</strong> en la barra superior derecha para limpiar las credenciales locales.</li>
+                <li><strong>Autovalidación de Un Solo Uso:</strong> Al digitar o pegar los <strong>6 dígitos completos</strong>, el campo se bloquea brevemente y ejecuta automáticamente la verificación (el botón <strong>"🔓 Verificar e Ingresar"</strong> sigue visible como respaldo). Una vez validado, el código deja de ser válido de inmediato.</li>
+                <li><strong>Cierre Seguro de Sesión:</strong> La sesión permanece activa únicamente mientras la pestaña del navegador esté abierta (en la memoria temporal de la pestaña del navegador). Al terminar tu jornada o usar equipos compartidos, presiona el botón <strong>"🚪 Salir"</strong> en la barra superior derecha para cerrar el acceso.</li>
             </ol>
 
-            <h3>2.1. Alcance Diferenciado: Portal CDE vs. Panel Administrativo (<code>cde-admin</code>)</h3>
+            <h3>2.1. Alcance Diferenciado: Portal CDE vs. Panel Administrativo</h3>
             <div class="table-responsive">
                 <table class="manual-table">
                     <thead>
@@ -530,14 +529,14 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>Portal CDE Principal</strong> (<code>index.html</code>)</td>
+                            <td><strong>Portal CDE Principal</strong></td>
                             <td>Todos los usuarios activos registrados (Modeladores, Revisores, Clientes y Administradores).</td>
-                            <td>Verifica correo registrado y cuenta activa en Supabase / Apps Script.</td>
+                            <td>Verifica correo registrado y cuenta activa en el sistema central del CDE.</td>
                         </tr>
                         <tr>
-                            <td><strong>Panel Administrativo</strong> (<code>cde-admin.html</code>)</td>
+                            <td><strong>Panel Administrativo</strong></td>
                             <td>Exclusivamente <code>SUPER_ADMIN</code>, <code>BIM Manager</code> y <code>Director General</code>.</td>
-                            <td>Doble filtro en cliente y servidor (<code>origen: "ADMIN"</code>): bloquea de inmediato el envío del token a cualquier otro rol.</td>
+                            <td>Doble verificación de permisos directivos: bloquea de inmediato el envío del token a cualquier otro rol.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -577,28 +576,28 @@
                         <tr>
                             <td><span class="badge-role badge-cliente">Cliente / Supervisión</span></td>
                             <td><code>03_PUBLISHED</code> (Consulta y Aprobación)</td>
-                            <td>Inspección de entregables contractuales congelados, emisión de observaciones con capturas anotadas (<code>REP</code>) y suscripción notarial de Actas de Recibo (A1) con rúbrica manuscrita.</td>
+                            <td>Inspección de entregables contractuales congelados, emisión de observaciones con capturas anotadas (<code>REP</code>) y suscripción formal de Actas de Recibo (A1) con rúbrica manuscrita.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
             <div class="card-tip">
-                <strong>Protección del <code>cargo</code> Global en <code>cde-admin</code>:</strong> Cuando un usuario ya existe en el directorio, asignarle o actualizarle un rol en un proyecto puntual (por ejemplo, <code>CLIENTE</code> o <code>MODELADOR</code>) <strong>no sobrescribe su <code>cargo</code> global</strong>. De este modo, un <code>Director General</code> o <code>BIM Manager</code> puede probar o participar con distintos roles por proyecto sin perder sus privilegios administrativos.
+                <strong>Protección del Rol Principal en el Panel Administrativo:</strong> Cuando un usuario ya existe en el directorio, asignarle o actualizarle un rol en un proyecto puntual (por ejemplo, <code>CLIENTE</code> o <code>MODELADOR</code>) <strong>no sobrescribe su perfil global</strong>. De este modo, un <code>Director General</code> o <code>BIM Manager</code> puede participar con distintos roles por proyecto sin perder sus privilegios administrativos.
             </div>
 
             <h3>3.1. Contadores por Contenedor, Orden Cronológico y Búsqueda Instantánea</h3>
             <ul>
                 <li><strong>Contadores en Tiempo Real:</strong> Cada pestaña muestra entre paréntesis la cantidad exacta de entregables activos (ej. <code>01_WIP (3)</code>, <code>02_SHARED (8)</code>, <code>03_PUBLISHED (7)</code>, <code>04_ARCHIVED (15)</code>).</li>
                 <li><strong>Orden Cronológico Descendente:</strong> Tanto la tabla principal de entregables como la Bitácora de Eventos y el Acta de Satisfacción presentan los registros ordenados estrictamente <strong>del más reciente al más antiguo</strong>, facilitando el seguimiento inmediato de las últimas entregas.</li>
-                <li><strong>Filtro Rápido Local:</strong> La barra de búsqueda superior (<code>🔍 Filtrar entregables por nombre ISO, disciplina o estado...</code>) filtra instantáneamente las filas visibles en pantalla sin consumir consultas adicionales.</li>
+                <li><strong>Filtro Rápido Local:</strong> La barra de búsqueda superior (<code>🔍 Filtrar entregables por nombre ISO, disciplina o estado...</code>) filtra instantáneamente las filas visibles en pantalla.</li>
             </ul>
         </section>
 
         <!-- CAPÍTULO 4 -->
         <section class="manual-chapter" id="cde-cycle">
             <h2>4. Ciclo de Información ISO 19650</h2>
-            <p>Toda la información transita por un pipeline progresivo de madurez técnica que impide el uso accidental de documentos desactualizados:</p>
+            <p>Toda la información transita por un flujo progresivo de madurez técnica que impide el uso accidental de documentos desactualizados:</p>
 
             <div class="pipeline-flow">
                 <div class="flow-step step-wip">
@@ -626,8 +625,8 @@
                 </div>
             </div>
 
-            <h3>4.1. Versionamiento Histórico Automático Blindado</h3>
-            <p>Al cargar una nueva versión que coincide en sus primeros 5 campos de nomenclatura y consecutivo con un archivo existente dentro de la misma carpeta destino, tanto el cliente web como el servidor en Google Drive ejecutan una sustitución no destructiva (<strong>excepto</strong> para los informes <code>REP</code>, que son inmutables y nunca se reemplazan ni archivan):</p>
+            <h3>4.1. Versionamiento Histórico Automático</h3>
+            <p>Al cargar una nueva versión que coincide en sus primeros 5 campos de nomenclatura y consecutivo con un archivo existente dentro de la misma carpeta destino, la plataforma ejecuta una sustitución no destructiva (<strong>excepto</strong> para los informes <code>REP</code>, que son inmutables y nunca se reemplazan ni archivan):</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
                 <h4>Mecanismo de Sustitución Segura de Versiones</h4>
@@ -646,8 +645,8 @@
                 </svg>
             </div>
             <ul>
-                <li>El archivo anterior se traslada físicamente a la carpeta <code>04_ARCHIVED</code>.</li>
-                <li>Se le añade el sufijo inmutable <code>_OLD_v[N]</code> para evitar duplicados activos en la misma carpeta y conservar el historial.</li>
+                <li>El archivo anterior se traslada automáticamente a la carpeta <code>04_ARCHIVED</code>.</li>
+                <li>Se le añade el sufijo histórico <code>_OLD_v[N]</code> para evitar duplicados activos en la misma carpeta y conservar el historial.</li>
                 <li>El nuevo archivo toma de inmediato la posición superior activa dentro de la carpeta correspondiente.</li>
             </ul>
         </section>
@@ -722,7 +721,7 @@
                     </thead>
                     <tbody>
                         <tr><td><code>ZZ</code></td><td>Todo el Edificio / General</td><td>Modelos federados generales, memorias descriptivas y actas.</td></tr>
-                        <tr><td><code>SB1</code></td><td>Sótano 1 (Subterráneo 1)</td><td>Primer nivel bajo rasante. Elimina confusiones con Bloque 1 o Estado S1.</td></tr>
+                        <tr><td><code>SB1</code></td><td>Sótano 1 (Subterráneo 1)</td><td>Primer nivel bajo rasante. Evita confusiones con Bloque 1 o Estado S1.</td></tr>
                         <tr><td><code>SB2</code></td><td>Sótano 2 (Subterráneo 2)</td><td>Segundo nivel bajo rasante y contenciones profundas.</td></tr>
                         <tr><td><code>01, 02...</code></td><td>Pisos sobre Rasante</td><td>Piso 1 (Acceso), Piso 2, 3, etc. Codificados a 2 dígitos.</td></tr>
                         <tr><td><code>RF</code></td><td>Cubierta / Techo</td><td>Estructura de cerramiento superior e impermeabilizaciones.</td></tr>
@@ -786,7 +785,7 @@
         <!-- CAPÍTULO 6 -->
         <section class="manual-chapter" id="concordancia">
             <h2>6. Concordancia Obligatoria (Tipo vs. Extensión)</h2>
-            <p>El CDE comprueba de forma automática que la extensión física del archivo coincida con el tipo de información declarado:</p>
+            <p>El CDE comprueba de forma automática que la extensión del archivo coincida con el tipo de información declarado:</p>
 
             <div class="table-responsive">
                 <table class="manual-table">
@@ -822,8 +821,8 @@
 
         <!-- CAPÍTULO 8 -->
         <section class="manual-chapter" id="subidas">
-            <h2>8. Cola de Entrega, Lotes y Anillo de Progreso (%)</h2>
-            <p>La carga de entregables en el CDE utiliza un formulario guiado que previsualiza el nombre normalizado, valida peso máximo y muestra el porcentaje real de avance mediante un <strong>Anillo Circular de Progreso</strong>:</p>
+            <h2>8. Cola de Entrega, Lotes y Progreso (%)</h2>
+            <p>La carga de entregables en el CDE utiliza un formulario guiado que previsualiza el nombre normalizado, valida el peso máximo y muestra el avance mediante un <strong>indicador circular de progreso</strong>:</p>
 
             <div class="diagram-card" style="margin: 20px 0; align-items: stretch;">
                 <h4>Flujo Operativo de Ensamblado y Remisión por Lotes</h4>
@@ -851,15 +850,15 @@
 
                     <rect x="585" y="25" width="145" height="60" rx="6" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
                     <text x="657" y="47" fill="#10b981" font-size="10.5" font-weight="bold" text-anchor="middle">4. Carga con Progreso %</text>
-                    <text x="657" y="61" fill="#fff" font-size="8" text-anchor="middle">Drive + Supabase</text>
-                    <text x="657" y="74" fill="#38bdf8" font-size="8" font-weight="bold" text-anchor="middle">Notificación Única Brevo</text>
+                    <text x="657" y="61" fill="#fff" font-size="8" text-anchor="middle">Almacenamiento y registro</text>
+                    <text x="657" y="74" fill="#38bdf8" font-size="8" font-weight="bold" text-anchor="middle">Notificación única por correo</text>
                 </svg>
             </div>
 
             <ul>
                 <li><strong>Carga Directa (&le; 15 MB):</strong> Para memorias, especificaciones, actas y planos DWG livianos. Si el archivo supera los 15 MB, el sistema bloquea la adición a la cola e indica usar el método por enlace.</li>
                 <li><strong>Enlace Google Drive (&gt; 15 MB):</strong> Para modelos BIM de gran tamaño (RVT, IFC, PLN). El sistema verifica que el enlace coincida con el tipo declarado.</li>
-                <li><strong>Indicador Circular de Progreso (<code>0%–100%</code>):</strong> Durante la codificación de lotes, promociones de estado, compilación de actas y descarga binaria de modelos IFC en el visor, un anillo SVG muestra el porcentaje exacto y la fase en ejecución.</li>
+                <li><strong>Indicador Circular de Progreso (<code>0%–100%</code>):</strong> Durante la carga de lotes, promociones de estado, generación de actas y apertura de modelos 3D, un indicador circular muestra el porcentaje de avance y la fase en curso.</li>
             </ul>
         </section>
 
@@ -936,8 +935,8 @@
 
             <ul>
                 <li><strong>Acordeón Colapsable (▾ / ▸):</strong> Cada herramienta cuenta con un encabezado clickeable para minimizar su contenido a una sola línea, permitiendo tener múltiples paneles abiertos a la vez sin tapar la vista.</li>
-                <li><strong>Cierre Individual (✕):</strong> Al cerrar un panel, se retira de la bandeja y se liberan sus recursos o cotas activas.</li>
-                <li><strong>Despeje del Modelo:</strong> Toda la franja izquierda y central queda 100% limpia para orbitar y hacer zoom sin obstrucciones.</li>
+                <li><strong>Cierre Individual (✕):</strong> Al cerrar un panel, se retira de la bandeja y se liberan sus herramientas o cotas activas.</li>
+                <li><strong>Despeje del Modelo:</strong> Toda la franja izquierda y central queda limpia para orbitar y hacer zoom sin obstrucciones.</li>
             </ul>
         </section>
 
@@ -999,8 +998,8 @@
 
             <ul>
                 <li><strong>Cotas sobre Caras Exteriores e Interiores:</strong> Mide distancias tridimensionales reales sobre cualquier eje ($X, Y, Z$).</li>
-                <li><strong>Medición Inmune a Cortes en Sección:</strong> Al medir sobre modelos cortados en $X$, $Y$ o $Z$, el rayo ignora las caras del semiespacio invisible y marca con precisión milimétrica la cara sólida visible expuesta por la sección.</li>
-                <li><strong>Retorno Fluido al Modo Caminar:</strong> Si el usuario está recorriendo el edificio en primera persona y activa la regla métrica, la inercia se pausa. Al presionar <code>✕ Cerrar</code> en la tarjeta de medición, <strong>el visor regresa de inmediato al modo peatonal</strong> en las coordenadas exactas sin requerir volver a seleccionar losas.</li>
+                <li><strong>Medición Inmune a Cortes en Sección:</strong> Al medir sobre modelos cortados en $X$, $Y$ o $Z$, la selección ignora las caras ocultas por el corte y marca la cara sólida visible expuesta por la sección.</li>
+                <li><strong>Retorno Fluido al Modo Caminar:</strong> Si el usuario está recorriendo el edificio en primera persona y activa la regla métrica, el desplazamiento se pausa. Al presionar <code>✕ Cerrar</code> en la tarjeta de medición, <strong>el visor regresa de inmediato al modo peatonal</strong> en las coordenadas exactas sin requerir volver a seleccionar losas.</li>
             </ul>
         </section>
 
@@ -1008,7 +1007,7 @@
         <section class="manual-chapter" id="corte-caminar">
             <h2>13. Caja de Sección y Modo Peatonal con Selección de Losa</h2>
             
-            <h3>Cortes de Sección Limpios (WebGL Nativo)</h3>
+            <h3>Cortes de Sección Limpios (Visualización 3D Interactiva)</h3>
             <p>La herramienta <code>✂️ Caja de Sección</code> permite inspeccionar plantas y fachadas interiores mediante corte dinámico:</p>
             <ul>
                 <li><strong>Ejes Verticales y Horizontales:</strong> Permite seccionar en el eje vertical (Nivel Y), transversal (Eje X) o longitudinal (Eje Z).</li>
@@ -1037,34 +1036,34 @@
 
                     <rect x="485" y="20" width="185" height="50" rx="6" fill="#0f172a" stroke="#ef4444" stroke-width="1.5"/>
                     <text x="577" y="42" fill="#ef4444" font-size="10.5" font-weight="bold" text-anchor="middle">3. Encuadre / Centrar</text>
-                    <text x="577" y="58" fill="#cbd5e1" font-size="8.5" text-anchor="middle">Purga total de memoria a órbita</text>
+                    <text x="577" y="58" fill="#cbd5e1" font-size="8.5" text-anchor="middle">Retorno limpio a vista en órbita</text>
                 </svg>
             </div>
 
             <ul>
-                <li><strong>Aislamiento Semántico de Pisos (Exclusivo <code>IFCSLAB</code>):</strong> Al activar "Modo Caminar", el CDE analiza la taxonomía BIM y pinta de verde translúcido <strong>únicamente las losas de piso transitables</strong>, protegiendo techos (<code>ROOF</code>), vigas (<code>BEAM</code>) y cielorrasos (<code>COVERING</code>).</li>
-                <li><strong>Memoria de Posición:</strong> Si abres la herramienta de medición durante un recorrido interior, el avatar permanece en su sitio y reanuda la marcha al cerrar la regla.</li>
-                <li><strong>Purga Total al Encuadrar o Salir:</strong> Si presionas <code>🎯 Centrar</code>, una vista ortogonal o el botón <code>✕ Salir</code>, la memoria de coordenadas se purga totalmente, devolviendo la cámara a órbita libre sin anclajes residuales.</li>
+                <li><strong>Aislamiento de Pisos Transitables (<code>IFCSLAB</code>):</strong> Al activar "Modo Caminar", el visor pinta de verde translúcido <strong>únicamente las losas de piso transitables</strong>, protegiendo techos (<code>ROOF</code>), vigas (<code>BEAM</code>) y cielorrasos (<code>COVERING</code>).</li>
+                <li><strong>Memoria de Posición:</strong> Si abres la herramienta de medición durante un recorrido interior, tu posición permanece en su sitio y reanudas la marcha al cerrar la regla.</li>
+                <li><strong>Retorno Limpio a Órbita:</strong> Si presionas <code>🎯 Centrar</code>, una vista ortogonal o el botón <code>✕ Salir</code>, la vista regresa a órbita libre sin anclajes residuales.</li>
             </ul>
         </section>
 
         <!-- CAPÍTULO 14 -->
         <section class="manual-chapter" id="capturas">
             <h2>14. Centro de Capturas, Anotaciones e Informes REP (v3.3)</h2>
-            <p>A partir de la <strong>Versión 3.3</strong>, la captura y anotación de evidencias funciona de manera unificada para <strong>todos los usuarios y todos los formatos</strong> (<code>IFC</code>, <code>PDF</code>, <code>Imagen</code>, <code>Video</code> y pantallazos pegados con <code>Ctrl + V</code>), sin modificar ningún archivo original:</p>
+            <p>A partir de la <strong>Versión 3.3</strong>, la captura y anotación de evidencias funciona de manera unificada para <strong>todos los usuarios y todos los formatos</strong> (Modelos 3D, Planos PDF, Imágenes, Videos y pantallazos pegados), sin modificar ningún archivo original:</p>
 
             <ol>
                 <li><strong>Capturar desde cualquier visor o dispositivo:</strong>
                     <ul>
-                        <li>En el <strong>visor 3D IFC</strong>: presiona <strong>"📸 Capturar"</strong> en la barra superior (o clic derecho sobre el modelo).</li>
-                        <li>En <strong>PDF (renderizado con PDF.js sobre <code>&lt;canvas&gt;</code>), Imagen o Video</strong>: presiona <strong>"📸 Capturar / Anotar"</strong> en la cabecera del visor. Usa la barra inferior de paginación para cambiar de página en PDFs multipágina.</li>
-                        <li><strong>Respaldo híbrido (videos o vista previa externa de Drive):</strong> Dentro de la bandeja encontrarás <strong>"📋 Pegar captura (PC)"</strong> (o <code>Ctrl + V</code>) y <strong>"🖼️ Subir imagen / pantallazo"</strong> (ideal en Android/iOS).</li>
+                        <li>En el <strong>visor 3D</strong>: presiona <strong>"📸 Capturar"</strong> en la barra superior (o haz clic derecho sobre el modelo).</li>
+                        <li>En <strong>Planos PDF, Imágenes o Videos</strong>: presiona <strong>"📸 Capturar / Anotar"</strong> en la cabecera del visor. Usa los botones inferiores de <em>Anterior</em> y <em>Siguiente</em> para recorrer documentos de varias páginas.</li>
+                        <li><strong>Respaldo rápido para videos o vistas externas:</strong> Dentro de la bandeja encontrarás <strong>"📋 Pegar captura (PC)"</strong> (también puedes presionar <code>Ctrl + V</code>) y <strong>"🖼️ Subir imagen / pantallazo"</strong> (ideal desde celulares o tabletas).</li>
                     </ul>
                 </li>
-                <li><strong>Bandeja Global Persistente (<code>📎 Bandeja de Capturas y Notas</code>):</strong> Ubicada justo debajo del <em>Hilo de Interacción Técnica</em>. Las capturas <strong>no se pierden</strong> al cerrar el visor ni al cerrar el modal con la <code>✕</code>, y se respaldan automáticamente en <code>localStorage</code> para sobrevivir a recargas accidentales (<code>F5</code>). Para quitar una captura individual, usa su botón <code>✕</code>.</li>
-                <li><strong>Editor de Anotaciones en 2 Capas (<code>✏️</code>):</strong> Al abrir una miniatura se despliega el lienzo de 2 capas (capa inferior protegida con la captura original + capa superior editable) con <strong>marcador, resaltador, línea, flecha, círculo, borrador, selector de color/grosor, deshacer (<code>Ctrl + Z</code>) y limpiar</strong>, además de un campo de nota específica por captura.</li>
-                <li><strong>Texto Flotante Arrastrable (<code>T Texto</code>):</strong> Al tocar la imagen y escribir la etiqueta en el cuadro flotante, pulsa <strong>Aceptar</strong>. El texto aparecerá con un borde punteado para que puedas <strong>arrastrarlo con el dedo o el mouse</strong> hasta el punto exacto de la captura y presionar <strong><code>✓ Fijar</code></strong> (si pulsas <em>Aplicar a la Captura</em> directamente, se fijará de forma automática en esa posición).</li>
-                <li><strong>Emisión del Informe PDF Inmutable (<code>REP</code>):</strong> Escribe el <em>Asunto</em> y el <em>Detalle Técnico</em> general y pulsa <strong>"🚀 Publicar en CDE"</strong>. El sistema compila un PDF multipágina consolidado con nomenclatura ISO 19650 (tipo <strong><code>REP</code></strong>) y actualiza los tres frentes: <strong>Hilo de Interacción</strong> (asunto y enlace), <strong>Bitácora</strong> (nombre exacto y fecha) y <strong>Bandeja de Entregables</strong> (archivo en Drive).</li>
+                <li><strong>Bandeja Global Persistente (<code>📎 Bandeja de Capturas y Notas</code>):</strong> Ubicada justo debajo del <em>Hilo de Interacción Técnica</em>. Las capturas <strong>no se pierden</strong> al cerrar el visor ni al salir del modal con la <code>✕</code>, y se mantienen guardadas incluso si recargas la página por error. Para quitar una captura individual, usa su botón <code>✕</code>.</li>
+                <li><strong>Editor de Anotaciones (<code>✏️</code>):</strong> Al tocar una miniatura se abre el editor con herramientas de <strong>marcador, resaltador, línea, flecha, círculo, borrador, selector de color/grosor, deshacer y limpiar</strong>, junto con un campo para escribir la nota específica de esa imagen. La captura original siempre permanece protegida debajo de tus trazos.</li>
+                <li><strong>Etiquetas de Texto Movibles (<code>T Texto</code>):</strong> Al tocar la imagen, escribe la etiqueta y pulsa <strong>Aceptar</strong>. El texto aparecerá con un borde punteado para que puedas <strong>arrastrarlo con el dedo o el ratón</strong> hasta el lugar exacto de la captura y luego pulsar <strong><code>✓ Fijar</code></strong> (si pulsas <em>Aplicar a la Captura</em> directamente, se fijará en la posición donde se encuentre).</li>
+                <li><strong>Emisión del Informe PDF Inmutable (<code>REP</code>):</strong> Escribe el <em>Asunto</em> y el <em>Detalle Técnico</em> general y pulsa <strong>"🚀 Publicar en CDE"</strong>. La plataforma genera un único informe PDF con todas las evidencias anotadas bajo nomenclatura oficial (tipo <strong><code>REP</code></strong>) y actualiza automáticamente el <strong>Hilo de Interacción</strong>, la <strong>Bitácora de Eventos</strong> y la <strong>Bandeja de Entregables</strong>.</li>
             </ol>
 
             <div class="card-alert">
@@ -1090,7 +1089,7 @@
                         <tr>
                             <td><strong>📦 Archivar Entregable (Individual)</strong></td>
                             <td>Revisor, BIM Manager, SuperAdmin y Director General</td>
-                            <td>Solicita un motivo técnico obligatorio, traslada el archivo a <code>04_ARCHIVED</code> en Google Drive con sufijo <code>_RETIRED_[Timestamp]</code> y actualiza la bitácora en Supabase.</td>
+                            <td>Solicita un motivo técnico obligatorio, traslada el archivo a <code>04_ARCHIVED</code> con un código de fecha y hora de retiro y actualiza la bitácora del sistema.</td>
                         </tr>
                         <tr>
                             <td><strong>📦 Archivar Lote (Selección Múltiple)</strong></td>
@@ -1134,14 +1133,14 @@
             </div>
 
             <h3>16.1. Solicitud de Ajustes Técnicos (Sin Rúbrica)</h3>
-            <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites notariales innecesarios.</p>
+            <p>Si el Cliente o la Interventoría encuentran observaciones, formulan el Asunto y el Detalle presionando <strong>"🚨 Solicitar Ajustes Técnicos"</strong>. La observación se registra inmediatamente en la bitácora y en el hilo técnico interno del proyecto, alertando a los modeladores sin exigir trámites adicionales.</p>
 
             <h3>16.2. Formalización del Acta de Recibo y Certificado de Bitácora</h3>
-            <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, ejecutando un proceso transaccional bloqueado contra doble clic en dos etapas:</p>
+            <p>Al confirmar la recepción a satisfacción, el Cliente presiona <strong>"✍️ Aprobar y Firmar Acta Formal"</strong>, iniciando un proceso automático de confirmación en dos etapas:</p>
             <ol>
-                <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el lienzo digital.</li>
-                <li><strong>Etapa 1/2 — Certificado de Bitácora Completa y Respaldo CSV:</strong> El módulo documental recopila el 100% de las acciones históricas del proyecto, compila el reporte multipágina <code>[CODIGO]_INNO_ZZ_INF_LOG_A1.pdf</code> en <code>03_PUBLISHED / 03_Actas_y_Memorias</code> y guarda una copia tabular <code>.csv</code> en <code>04_ARCHIVED</code>.</li>
-                <li><strong>Etapa 2/2 — Acta Ejecutiva con QR Vinculado:</strong> Se estampa el Acta <code>[CODIGO]_INNO_ZZ_ACT_CLI_A1.pdf</code> con la lista cronológica de entregables aprobados, sello SHA-256 y un código QR que dirige directamente al Certificado de Bitácora en Google Drive, garantizando trazabilidad permanente incluso fuera de la base de datos.</li>
+                <li><strong>Individualización Plena y Rúbrica Táctil:</strong> Registro de Nombre Completo, Cargo, Tipo/Número de Documento y trazo manuscrito en el recuadro de firma digital.</li>
+                <li><strong>Etapa 1/2 — Certificado de Bitácora Completa y Respaldo CSV:</strong> El sistema recopila el historial completo de acciones del proyecto, genera el reporte multipágina <code>[CODIGO]_INNO_ZZ_INF_LOG_A1.pdf</code> en <code>03_PUBLISHED / 03_Actas_y_Memorias</code> y guarda una copia tabular de respaldo en <code>04_ARCHIVED</code>.</li>
+                <li><strong>Etapa 2/2 — Acta Ejecutiva con QR Vinculado:</strong> Se estampa el Acta <code>[CODIGO]_INNO_ZZ_ACT_CLI_A1.pdf</code> con la lista cronológica de entregables aprobados, sello digital de seguridad y un código QR que dirige directamente al Certificado de Bitácora en Google Drive, garantizando trazabilidad permanente.</li>
                 <li><strong>Auditoría y Exportación Manual (Admin / BIM Manager):</strong> Desde el panel de Bitácora de Eventos del dashboard, los roles directivos disponen de los botones <strong>"⤢ Historial"</strong> (vista completa en pantalla) y <strong>"📥 Exportar PDF"</strong> (generación y custodia manual en cualquier corte del proyecto).</li>
             </ol>
         </section>
@@ -1149,26 +1148,26 @@
         <!-- CAPÍTULO 17 -->
         <section class="manual-chapter" id="bep-tidp-oc">
             <h2>17. Plan BEP, Hitos TIDP, KPIs y Órdenes de Cambio</h2>
-            <p>El motor de gobernanza contractual <strong>TIDP &amp; KPIs</strong> es accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y se configura desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
+            <p>El seguimiento contractual <strong>TIDP &amp; KPIs</strong> es accesible desde la pestaña <code>📅 Hitos TIDP &amp; KPIs</code> y se configura desde el asistente <strong>"+ Nuevo Proyecto"</strong>:</p>
             <ul>
-                <li><strong>Asistente Unificado en 4 Pasos:</strong> Al crear un proyecto, se definen simultáneamente la identificación contractual, los parámetros técnicos del <strong>BEP</strong> (sistema de coordenadas, LOD objetivo, tolerancia de colisiones y rondas de ajuste incluidas), la matriz de entregas esperadas (<strong>TIDP</strong>) y los permisos OTP del equipo.</li>
-                <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_BEP_COOR_A1.pdf</code> en <code>03_PUBLISHED</code> (Tamaño Carta con Hash SHA-256 visible) y permite editar sus parámetros o hitos en cualquier corte recompilando la versión vigente.</li>
+                <li><strong>Asistente Unificado en 4 Pasos:</strong> Al crear un proyecto, se definen simultáneamente la identificación contractual, los parámetros técnicos del <strong>BEP</strong> (sistema de coordenadas, LOD objetivo, tolerancia de colisiones y rondas de ajuste incluidas), la matriz de entregas esperadas (<strong>TIDP</strong>) y los permisos de acceso del equipo.</li>
+                <li><strong>Compilación Oficial del BEP:</strong> El sistema genera automáticamente el documento <code>[PROYECTO]_INNO_ZZ_BEP_COOR_A1.pdf</code> en <code>03_PUBLISHED</code> (con sello digital de integridad) y permite editar sus parámetros o hitos en cualquier corte actualizando la versión vigente.</li>
                 <li><strong>Plantillas BEP en Proyectos Existentes:</strong> Desde el botón <code>⚙️ Editar BEP / TIDP</code>, los proyectos creados sin BEP pueden precargar cualquiera de las plantillas corporativas (indicando fecha de inicio y plazo en días).</li>
                 <li><strong>Filtros, Visor Directo y Rondas de Ajuste:</strong> La matriz TIDP permite filtrar por <em>Fase</em>, <em>Disciplina</em> y <em>Estado</em>, abrir cada archivo en el visor con un clic, consultar los <strong>Entregables Auxiliares (<code>+N</code>)</strong> y monitorear en vivo las <strong>Rondas de Ajuste</strong> consumidas frente al límite del BEP.</li>
                 <li><strong>Cruce Automático y Tablero KPI:</strong> El CDE compara la raíz ISO (5 campos) de cada hito programado contra los entregables activos en la bitácora, calculando el avance global, cumplimiento a tiempo y alertas de retraso.</li>
-                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico o desde un informe <code>REP</code> a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC (Tamaño Carta con firma bilateral y Hash SHA-256) y se recalibran automáticamente las fechas límite del cronograma.</li>
+                <li><strong>Órdenes de Cambio Contractuales (OC):</strong> Cuando un requerimiento excede el alcance del BEP o las rondas de ajuste pactadas, la Dirección puede escalar la observación desde el Hilo Técnico o desde un informe <code>REP</code> a una <strong>Orden de Cambio</strong>. Al emitirse, los hitos activos se pausan preventivamente hasta que el Cliente estampa su firma digital, momento en el cual se genera el PDF oficial de la OC (con firma bilateral y sello digital de integridad) y se recalibran automáticamente las fechas límite del cronograma.</li>
             </ul>
         </section>
 
         <!-- CAPÍTULO 18 -->
         <section class="manual-chapter" id="federacion-clash-solar">
             <h2>18. Federación Multi-Modelo, Clash Detection y Estudio Solar</h2>
-            <p>El motor OpenBIM 3D incorpora herramientas avanzadas de coordinación espacial y simulación ambiental sin comprometer la fluidez en el navegador:</p>
+            <p>El visor 3D incorpora herramientas avanzadas de coordinación espacial y simulación ambiental sin comprometer la fluidez en el navegador:</p>
             <ul>
                 <li><strong>🏗️ Federación Multi-Modelo IFC:</strong> Permite sumar modelos adicionales del proyecto (<code>ARQ</code>, <code>EST</code>, <code>MEP</code>) sobre un punto de origen compartido. Cada disciplina cuenta con controles individuales para mostrar/ocultar, aislar, activar <strong>Modo Translúcido (Ghost / X-Ray)</strong> y apagar elementos estructurales dentro del modelo arquitectónico para evitar duplicidades visuales.</li>
                 <li><strong>⚡ Detección de Cruces y Duplicidades (Clash Detection):</strong> Analiza intersecciones espaciales entre disciplinas cargadas diferenciando entre <strong>Choques físicos</strong> y <strong>Duplicados</strong> (misma categoría superpuesta &gt; 55 %). Al seleccionar un hallazgo, el visor pone el edificio en modo translúcido, resalta ambas piezas en rojo y naranja y enfoca la cámara directo en el punto de conflicto para capturarlo con <code>📸</code>.</li>
-                <li><strong>📋 Property Sets (<code>Psets</code>) y Tolerancia Configurable:</strong> Al seleccionar un elemento en el visor 3D se consultan sus <em>Property Sets</em> nativos del archivo IFC. Además, el panel de <em>Clash Detection</em> permite ajustar la tolerancia en milímetros según la fase BIM (por defecto <code>12 mm</code>).</li>
-                <li><strong>☀️ Estudio Solar (Asoleamiento) y Calidad PBR:</strong> Permite calibrar la orientación del Norte / salida del sol (Azimut <code>0°–360°</code>) y recorrer la trayectoria horaria (<code>06:00 AM – 06:00 PM</code>) proyectando sombras suaves en tiempo real, además de alternar entre ambiente <em>Estudio Oscuro</em> y <em>Luz Día</em>.</li>
+                <li><strong>📋 Propiedades Técnicas del Elemento y Tolerancia Configurable:</strong> Al seleccionar un elemento en el visor 3D se consultan sus propiedades técnicas nativas del modelo (<em>Property Sets</em>). Además, el panel de <em>Clash Detection</em> permite ajustar la tolerancia en milímetros según la fase del proyecto (por defecto <code>12 mm</code>).</li>
+                <li><strong>☀️ Estudio Solar (Asoleamiento) y Calidad Visual:</strong> Permite calibrar la orientación del Norte / salida del sol (Azimut <code>0°–360°</code>) y recorrer la trayectoria horaria (<code>06:00 AM – 06:00 PM</code>) proyectando sombras realistas en tiempo real, además de alternar entre ambiente <em>Estudio Oscuro</em> y <em>Luz Día</em>.</li>
             </ul>
         </section>
 
@@ -1177,7 +1176,7 @@
             <h2>19. Propiedad Intelectual y Licenciamiento</h2>
             <p>El Entorno Común de Datos (CDE) es una plataforma tecnológica desarrollada y administrada de forma exclusiva por <strong>InnovArqZ Soluciones Integrales</strong> (&copy; 2026).</p>
             <ul>
-                <li><strong>Titularidad:</strong> La arquitectura funcional, los módulos de automatización de nomenclatura ISO 19650-2, la autenticación OTP, la gestión de la bandeja acoplable, el anotador en 2 capas y los visores OpenBIM pertenecen a InnovArqZ Soluciones Integrales.</li>
+                <li><strong>Titularidad:</strong> La arquitectura funcional, la automatización de nomenclatura ISO 19650-2, la autenticación OTP, la gestión de la bandeja acoplable, el editor de anotaciones y los visores OpenBIM pertenecen a InnovArqZ Soluciones Integrales.</li>
                 <li><strong>Licencia de Uso:</strong> El acceso otorgado a clientes, consultores y contratistas constituye una autorización técnica limitada a los proyectos y alcances estipulados por contrato. Queda prohibida la reproducción, duplicación o ingeniería inversa no autorizada.</li>
                 <li><strong>Gobernanza Profesional:</strong> La supervisión y validez técnica del entorno cuenta con el aval de la Dirección General de InnovArqZ Soluciones Integrales — Arq. James Ramiro Zúñiga Caipe.</li>
             </ul>
