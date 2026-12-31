@@ -1,7 +1,7 @@
 // ==============================================================================
-// CENTRO DE CAPTURAS, ANOTACIÓN Y EMISIÓN DE INFORMES PDF — INNOVARQZ CDE v3.3
-// Bandeja Global Persistente (IFC, PDF, Video, Imagen), Editor Canvas 2 Capas,
-// Texto Flotante Arrastrable y Compilador PDF Inmutable (REP)
+// CENTRO DE CAPTURAS Y ANOTACIÓN — INNOVARQZ CDE v3.3
+// Bandeja Global Persistente (IFC, PDF, Video, Imagen), Editor Canvas 2 Capas
+// y Texto Flotante Arrastrable. (La compilación PDF vive en documents/rep-generator.js)
 // ==============================================================================
 
 const CAPTURADOR_STORAGE_KEY = "innovarqz_capturas_globales_v33";
@@ -24,7 +24,7 @@ let canvasDibujo = null;
 let ctxDibujo = null;
 
 // Estado para texto arrastrable pendiente de fijar
-let textoArrastrableActivo = null; // { el, fijar() }
+let textoArrastrableActivo = null; // { el, fijar, descartar }
 
 // ==============================================================================
 // 1. PERSISTENCIA EN MEMORIA + LOCALSTORAGE (A PRUEBA DE F5 ACCIDENTAL)
@@ -449,7 +449,6 @@ function anotadorPointerDown(e) {
         return;
     }
 
-    // Si había un texto flotante sin fijar y el usuario empieza a dibujar, lo fijamos primero
     if (textoArrastrableActivo) {
         textoArrastrableActivo.fijar();
     }
@@ -545,7 +544,6 @@ function abrirInputTextoFlotante(posCanvas) {
 // ETIQUETA DE TEXTO ARRASTRABLE (MOVER LIBREMENTE ANTES DE FIJAR EN EL CANVAS)
 // ==============================================================================
 function crearTextoArrastrableEnStage(txt, posCanvas) {
-    // Si ya había otro texto flotando sin fijar, fijarlo antes de crear el nuevo
     if (textoArrastrableActivo) {
         textoArrastrableActivo.fijar();
     }
@@ -556,7 +554,6 @@ function crearTextoArrastrableEnStage(txt, posCanvas) {
     const colorTexto = anotadorColor;
     const fontSizeCanvas = Math.max(15, anotadorGrosor * 4);
 
-    // Convertir posición del canvas a píxeles visuales dentro del stage
     const stageRect = stage.getBoundingClientRect();
     const canvasRect = canvasDibujo.getBoundingClientRect();
     const scaleX = canvasRect.width / canvasDibujo.width;
@@ -614,13 +611,11 @@ function crearTextoArrastrableEnStage(txt, posCanvas) {
     wrapper.appendChild(btnBorrar);
     stage.appendChild(wrapper);
 
-    // Mantener dentro de los límites del stage al crear
     const maxLeft = Math.max(0, stage.clientWidth - wrapper.offsetWidth);
     const maxTop = Math.max(0, stage.clientHeight - wrapper.offsetHeight);
     wrapper.style.left = `${Math.min(Math.max(0, initX), maxLeft)}px`;
     wrapper.style.top = `${Math.min(Math.max(0, initY), maxTop)}px`;
 
-    // Lógica de arrastre con Pointer Events (funciona igual en PC y móvil/tablet)
     let dragging = false;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
@@ -750,7 +745,6 @@ function dibujarPuntaFlecha(ctx, x1, y1, x2, y2, size) {
 function aplicarAnotacionACaptura() {
     if (anotadorIndexActual < 0 || !capturasGlobales[anotadorIndexActual]) return;
 
-    // Si hay un texto arrastrable pendiente, fijarlo automáticamente antes de fusionar las capas
     if (textoArrastrableActivo) {
         textoArrastrableActivo.fijar();
     }
@@ -772,7 +766,7 @@ function aplicarAnotacionACaptura() {
 }
 
 // ==============================================================================
-// 5. DESCARGA LOCAL Y COMPILACIÓN DEL INFORME PDF INMUTABLE (ISO 19650)
+// 5. UTILIDADES DE EXPORTACIÓN LOCAL Y LIMPIEZA TRAS ENVÍO
 // ==============================================================================
 async function guardarCapturasEnPCLocal() {
     if (capturasGlobales.length === 0) return;
@@ -802,67 +796,6 @@ function generarNombreInformeISO(disciplina = "ZZ", tipoAccion = "REP") {
         : "USER";
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
     return `${proy}_${emisor}_ZZ_${tipoAccion}_${disciplina}_S1_${stamp}.pdf`;
-}
-
-async function compilarInformePdfCapturas(asunto, descripcion, nombreArchivoPdf) {
-    const jsPdfLib = window.jspdf?.jsPDF || window.jsPDF;
-    if (!jsPdfLib) {
-        throw new Error("No se encontró la librería jsPDF. Incluye jsPDF en index.html para compilar el informe.");
-    }
-
-    const doc = new jsPdfLib({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = doc.internal.pageSize.getWidth();
-    const margin = 14;
-
-    doc.setFontSize(15);
-    doc.setTextColor(15, 23, 42);
-    doc.text("INFORME DE OBSERVACIONES Y EVIDENCIAS", margin, 20);
-
-    doc.setFontSize(10);
-    doc.setTextColor(71, 85, 105);
-    doc.text(`Archivo: ${nombreArchivoPdf}`, margin, 28);
-    doc.text(`Fecha: ${new Date().toLocaleString("es-CO")}`, margin, 34);
-    doc.text(`Emitido por: ${window.currentUser?.nombre || "Usuario"} (${window.currentUser?.cargo || "CDE"})`, margin, 40);
-
-    doc.setDrawColor(203, 213, 225);
-    doc.line(margin, 44, pageW - margin, 44);
-
-    doc.setFontSize(12);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Asunto: ${asunto}`, margin, 52);
-
-    doc.setFontSize(10);
-    doc.setTextColor(51, 65, 85);
-    const descLines = doc.splitTextToSize(descripcion || "Sin descripción adicional.", pageW - margin * 2);
-    doc.text(descLines, margin, 60);
-
-    capturasGlobales.forEach((cap, idx) => {
-        doc.addPage();
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42);
-        doc.text(`Evidencia #${idx + 1} — ${cap.origen}${cap.detalle ? ` (${cap.detalle})` : ""}`, margin, 18);
-
-        doc.setFontSize(8.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text(`Archivo origen: ${cap.archivo} | Capturado: ${cap.fecha}`, margin, 24);
-
-        const maxImgW = pageW - margin * 2;
-        const maxImgH = 190;
-        doc.addImage(cap.dataUrl, "PNG", margin, 30, maxImgW, maxImgH, undefined, "FAST");
-
-        doc.setFontSize(10);
-        doc.setTextColor(15, 23, 42);
-        doc.text("Nota / Observación:", margin, 232);
-        doc.setFontSize(9.5);
-        doc.setTextColor(51, 65, 85);
-        const notaLines = doc.splitTextToSize(cap.nota || "Sin nota específica.", pageW - margin * 2);
-        doc.text(notaLines, margin, 239);
-    });
-
-    return {
-        blob: doc.output("blob"),
-        fileName: nombreArchivoPdf
-    };
 }
 
 function limpiarBandejaTrasEnvioExitoso() {
